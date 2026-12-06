@@ -1,10 +1,11 @@
 // Valve CS2 & FACEIT Data API Integration
-const DEFAULT_FACEIT_API_KEY = '95cbdb9a-f1d9-4768-a62e-318453b259a8';
+// A chave da API da FACEIT vem somente da variável de ambiente FACEIT_API_KEY.
+// Nunca commitar chaves no código: o repositório é público.
 
 export async function fetchFaceitPlayer({ steamId, nickname }) {
-  const apiKey = (process.env.FACEIT_API_KEY && process.env.FACEIT_API_KEY.length > 20)
+  const apiKey = process.env.FACEIT_API_KEY && process.env.FACEIT_API_KEY.length > 20
     ? process.env.FACEIT_API_KEY
-    : DEFAULT_FACEIT_API_KEY;
+    : null;
 
   if (!apiKey) return null;
 
