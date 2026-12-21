@@ -1561,3 +1561,205 @@ test('HardwareDealsManager deduplicates, detects price drops/Black Friday and en
     assert.equal(manager.isValidTrustedDeal(deal), true, `Untrusted/invalid deal in hardwareDeals.json: ${deal.id}`);
   }
 });
+
+test('DiscordBotManager lifecycle: single-flight start, backoff/force, timeout, stop cancel, gateway error listeners and slash dedupe', async (t) => {
+  const { Events, REST } = await import('discord.js');
+  const { checkCloudBotOnline } = await import('../server/index.js');
+
+  function makeFakeClient({ loginImpl } = {}) {
+    const handlers = new Map();
+    let destroyed = 0;
+    let ready = false;
+    const client = {
+      user: { id: '111222333444555666', tag: 'MixBot#0001', setActivity() {} },
+      guilds: { cache: new Map([['999888777666555444', {}]]) },
+      ws: { ping: 42 },
+      isReady: () => ready,
+      on(event, fn) {
+        if (!handlers.has(event)) handlers.set(event, []);
+        handlers.get(event).push(fn);
+      },
+      emit(event, ...args) {
+        for (const fn of handlers.get(event) || []) fn(...args);
+      },
+      destroy() {
+        destroyed += 1;
+        ready = false;
+      },
+      async login(token) {
+        if (loginImpl) return loginImpl(token, { markReady: () => { ready = true; } });
+        ready = true;
+        return token;
+      },
+      get destroyedCount() {
+        return destroyed;
+      },
+      get registeredEvents() {
+        return [...handlers.keys()];
+      },
+    };
+    return client;
+  }
+
+  // 1. Single-flight lock: concurrent start() calls share the same promise and never destroy the active client
+  const bot = createBot(t);
+  bot.client = null;
+  bot.config.token = 'fake-test-token';
+  let createdCount = 0;
+  let releaseLogin;
+  let firstClient;
+  let slashRegCalls = 0;
+  bot.registerSlashCommands = async () => { slashRegCalls += 1; };
+  bot.startScheduledDealsMonitor = () => {};
+  bot.startCs2UpdateRadarMonitor = () => {};
+  bot._clientFactory = () => {
+    createdCount += 1;
+    const c = makeFakeClient({
+      loginImpl: async (_token, { markReady }) => {
+        await new Promise((resolve) => { releaseLogin = resolve; });
+        markReady();
+      },
+    });
+    firstClient = c;
+    return c;
+  };
+
+  const p1 = bot.start();
+  const activeStartPromise = bot._startPromise;
+  const p2 = bot.start();
+  assert.ok(activeStartPromise, '_startPromise must be set while login is in flight');
+  assert.equal(bot._startPromise, activeStartPromise, 'Concurrent start() calls must reuse the same in-flight promise');
+  assert.equal(bot.isStarting, true);
+  assert.equal(bot.getStatus().starting, true);
+  assert.equal(createdCount, 1);
+  assert.equal(firstClient.destroyedCount, 0);
+
+  releaseLogin();
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.success, true);
+  assert.deepEqual(r2, r1);
+  assert.equal(bot.isStarting, false);
+  assert.equal(slashRegCalls, 0, 'start() must not duplicate registerSlashCommands() before clientReady');
+
+  // Emitting clientReady registers slash commands once and attaches error/shardError listeners
+  const readyEvent = Events.ClientReady || 'clientReady';
+  assert.ok(firstClient.registeredEvents.includes('error'));
+  assert.ok(firstClient.registeredEvents.includes('shardError'));
+  assert.ok(firstClient.registeredEvents.includes('shardDisconnect'));
+  assert.ok(firstClient.registeredEvents.includes('shardResume'));
+
+  firstClient.emit(readyEvent);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(slashRegCalls, 1);
+
+  // Gateway errors update lastError; shardDisconnect marks running=false; shardResume clears error
+  firstClient.emit('error', new Error('WebSocket glitch'));
+  assert.equal(bot.getStatus().lastError, 'WebSocket glitch');
+  firstClient.emit('shardError', new Error('Socket timeout'), 0);
+  assert.equal(bot.getStatus().lastError, 'Shard 0: Socket timeout');
+  firstClient.emit('shardDisconnect', { code: 4004, reason: 'auth failed' }, 0);
+  assert.equal(bot.status.running, false);
+  assert.match(bot.getStatus().lastError, /4004/);
+  firstClient.emit('shardResume');
+  assert.equal(bot.status.running, true);
+  assert.equal(bot.getStatus().lastError, null);
+  await bot.stop();
+
+  // 2. Timeout destroys hung client, records lastError, applies backoff, and force: true bypasses backoff
+  const bot2 = createBot(t);
+  bot2.client = null;
+  bot2.config.token = 'fake-test-token';
+  bot2._loginTimeoutMs = 40;
+  let attempts = 0;
+  const clients2 = [];
+  bot2._clientFactory = () => {
+    attempts += 1;
+    const c = makeFakeClient({
+      loginImpl: () => new Promise(() => {}), // hangs forever
+    });
+    clients2.push(c);
+    return c;
+  };
+  const failRes = await bot2.start();
+  assert.equal(failRes.success, false);
+  assert.match(bot2.getStatus().lastError, /Timeout/);
+  assert.equal(clients2[0].destroyedCount, 1);
+  assert.ok(bot2.getStatus().nextRetryAt);
+
+  // Non-forced retry during backoff is deferred without creating a new client
+  const deferredRes = await bot2.start();
+  assert.equal(deferredRes.deferred, true);
+  assert.equal(attempts, 1);
+
+  // Forced retry bypasses backoff (used by admin /api/discord/bot/start)
+  bot2._clientFactory = () => {
+    attempts += 1;
+    return makeFakeClient();
+  };
+  const forcedRes = await bot2.start({ force: true });
+  assert.equal(forcedRes.success, true);
+  assert.equal(attempts, 2);
+  await bot2.stop();
+
+  // 3. stop() during an in-flight start() cancels it so the stale login cannot resurrect the bot
+  const bot3 = createBot(t);
+  bot3.client = null;
+  bot3.config.token = 'fake-test-token';
+  let finishStaleLogin;
+  let staleClient;
+  bot3._clientFactory = () => {
+    staleClient = makeFakeClient({
+      loginImpl: async (_token, { markReady }) => {
+        await new Promise((resolve) => { finishStaleLogin = resolve; });
+        markReady();
+      },
+    });
+    return staleClient;
+  };
+  const staleStart = bot3.start();
+  await bot3.stop();
+  finishStaleLogin();
+  const staleResult = await staleStart;
+  assert.equal(staleResult.cancelled, true);
+  assert.equal(bot3.client, null);
+  assert.equal(bot3.getStatus().running, false);
+  assert.ok(staleClient.destroyedCount >= 1);
+
+  // 4. registerSlashCommands() deduplicates concurrent calls and respects cooldown
+  const bot4 = createBot(t);
+  bot4.client = makeFakeClient();
+  bot4.config.token = 'fake-test-token';
+  const origPut = REST.prototype.put;
+  let putCalls = 0;
+  REST.prototype.put = async () => {
+    putCalls += 1;
+    await new Promise((r) => setTimeout(r, 20));
+    return [];
+  };
+  t.after(() => {
+    REST.prototype.put = origPut;
+  });
+  await Promise.all([bot4.registerSlashCommands(), bot4.registerSlashCommands()]);
+  assert.equal(putCalls, 2, 'Concurrent calls must share one REST cycle (1 global clear + 1 guild put)');
+  await bot4.registerSlashCommands();
+  assert.equal(putCalls, 2, 'Immediate repeat within cooldown must be skipped');
+
+  // 5. checkCloudBotOnline distinguishes server-up/bot-offline from server-up/bot-online
+  const offlineBotHealth = await checkCloudBotOnline('https://example.test', async () => ({
+    ok: true,
+    json: async () => ({ status: 'ok', discordBot: false }),
+  }));
+  assert.deepEqual(offlineBotHealth, { serverUp: true, botOnline: false, reason: 'cloud_bot_offline' });
+
+  const onlineBotHealth = await checkCloudBotOnline('https://example.test', async () => ({
+    ok: true,
+    json: async () => ({ status: 'ok', discordBot: true }),
+  }));
+  assert.deepEqual(onlineBotHealth, { serverUp: true, botOnline: true, reason: 'ok' });
+
+  const httpErrHealth = await checkCloudBotOnline('https://example.test', async () => ({
+    ok: false,
+    status: 503,
+  }));
+  assert.deepEqual(httpErrHealth, { serverUp: false, botOnline: false, reason: 'HTTP 503' });
+});

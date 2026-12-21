@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import http from 'http';
 import fs from 'fs';
 import { Server } from 'socket.io';
@@ -627,34 +627,38 @@ export function createMixServer({ startBackgroundTasks = true, buildVersion = Da
     intervals.push(gsiSyncInterval);
 
     let cloudFailCount = 0;
+    let isCheckingBotOnline = false;
     const ensureBotOnline = async () => {
+      if (isCheckingBotOnline) return;
       const hasLocalToken = Boolean(discordBotManager.config.token || process.env.DISCORD_BOT_TOKEN);
       if (!hasLocalToken) return;
-      if (IS_LOCAL_PC) {
-        let onlineUp = false;
-        try {
-          const res = await fetch(`${CLOUD_BASE_URL}/api/health`, { signal: AbortSignal.timeout(3500) });
-          if (res.ok) {
+      isCheckingBotOnline = true;
+      try {
+        if (IS_LOCAL_PC) {
+          const health = await checkCloudBotOnline(CLOUD_BASE_URL);
+          if (health.botOnline) {
             cloudFailCount = 0;
-            onlineUp = true;
+            if (discordBotManager.getStatus().running || discordBotManager.isStarting) {
+              console.log('☁️ [FAILOVER] Servidor Online Principal com Bot Discord ativo! Colocando Bot Local em Standby...');
+              await discordBotManager.stop().catch(() => {});
+            }
+            return;
           }
-        } catch {}
-        if (!onlineUp) cloudFailCount += 1;
-        if (cloudFailCount < 2 && onlineUp) {
-          if (discordBotManager.getStatus().running) {
-            console.log('☁️ [FAILOVER] Servidor Online Principal detectado no ar! Colocando Bot Local em Standby...');
-            await discordBotManager.stop().catch(() => {});
+          cloudFailCount += 1;
+          if (cloudFailCount >= 2 && !discordBotManager.getStatus().running && !discordBotManager.isStarting) {
+            const cause = health.serverUp
+              ? 'Servidor Online no ar, porém com Bot Discord offline'
+              : `Servidor Online fora do ar (${health.reason})`;
+            console.warn(`🚨 [FAILOVER] ${cause}! Servidor Local assumindo o Bot do Discord...`);
+            await discordBotManager.start().catch(() => {});
           }
           return;
         }
-        if (cloudFailCount >= 2 && !discordBotManager.getStatus().running) {
-          console.warn('🚨 [FAILOVER] Servidor Online fora do ar! Servidor Local assumindo o Bot do Discord...');
+        if (!discordBotManager.getStatus().running && !discordBotManager.isStarting) {
           await discordBotManager.start().catch(() => {});
         }
-        return;
-      }
-      if (!discordBotManager.getStatus().running) {
-        await discordBotManager.start().catch(() => {});
+      } finally {
+        isCheckingBotOnline = false;
       }
     };
     ensureBotOnline();
@@ -671,6 +675,32 @@ export function createMixServer({ startBackgroundTasks = true, buildVersion = Da
   }
 
   return { app, server, io, rooms, lifecycle, close };
+}
+
+/**
+ * Checks whether the primary cloud deployment is reachable AND its Discord bot is actually online.
+ */
+export async function checkCloudBotOnline(cloudBaseUrl, fetchImpl = fetch) {
+  const base = String(cloudBaseUrl || '').replace(/\/+$/, '');
+  if (!base) return { serverUp: false, botOnline: false, reason: 'missing_cloud_url' };
+  try {
+    const res = await fetchImpl(`${base}/api/health`, { signal: AbortSignal.timeout(3500) });
+    if (!res.ok) return { serverUp: false, botOnline: false, reason: `HTTP ${res.status}` };
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      return { serverUp: true, botOnline: false, reason: 'invalid_health_json' };
+    }
+    const botOnline = data?.discordBot === true;
+    return {
+      serverUp: true,
+      botOnline,
+      reason: botOnline ? 'ok' : 'cloud_bot_offline',
+    };
+  } catch (err) {
+    return { serverUp: false, botOnline: false, reason: err?.message || 'network_error' };
+  }
 }
 
 // Execute HTTP server when invoked directly as entrypoint

@@ -276,6 +276,15 @@ export class DiscordBotManager {
     this._isCheckingCs2Updates = false;
     this._initialDealsTimeout = null;
     this._initialUpdatesTimeout = null;
+    this.isStarting = false;
+    this._startPromise = null;
+    this._startGeneration = 0;
+    this._nextStartAllowedAt = 0;
+    this._consecutiveStartFailures = 0;
+    this._slashRegPromise = null;
+    this._lastSlashRegAt = 0;
+    this._loginTimeoutMs = 45000;
+    this._clientFactory = null;
     this.onCs2UpdateReleased = null;
     cs2NewsRadar.setGeminiApiKeyProvider(() => this.config?.geminiApiKey || process.env.GEMINI_API_KEY || '');
 
@@ -1728,6 +1737,8 @@ export class DiscordBotManager {
       return {
         ...this.status,
         running: true,
+        starting: Boolean(this.isStarting),
+        nextRetryAt: null,
         tag: this.client.user?.tag || null,
         id: this.client.user?.id || null,
         guildCount: this.client.guilds.cache.size,
@@ -1739,92 +1750,28 @@ export class DiscordBotManager {
     return {
       ...this.status,
       running: false,
+      starting: Boolean(this.isStarting),
+      nextRetryAt: this._nextStartAllowedAt > Date.now() ? new Date(this._nextStartAllowedAt).toISOString() : null,
       config: safeConfig,
       activeMixesCount: uniqueMixesCount,
     };
   }
 
-  async start() {
-    const token = (this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
-    if (!token) {
-      this.status.lastError = 'Token do Bot Discord não configurado.';
-      return { success: false, error: this.status.lastError };
+  _createDiscordClient(intents) {
+    if (typeof this._clientFactory === 'function') {
+      return this._clientFactory(intents);
     }
-
-    if (this.client) {
-      await this.stop();
-    }
-
-    const baseIntents = [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.GuildVoiceStates,
-    ];
-
-    try {
-      // First attempt: try with MessageContent & GuildMembers (full privileged capabilities)
-      try {
-        this.client = new Client({
-          intents: [
-            ...baseIntents,
-            GatewayIntentBits.MessageContent,
-            GatewayIntentBits.GuildMembers,
-          ],
-        });
-        this.setupEventHandlers();
-        await this.client.login(token);
-        console.log(`🎮 [DISCORD BOT] Conectado com sucesso (com suporte a prefixo ! e Membros) como ${this.client.user.tag}!`);
-      } catch (intentErr) {
-        if (intentErr.message?.includes('disallowed intents')) {
-          console.warn('⚠️ [DISCORD BOT] Tentando conexão sem GuildMembers...');
-          try {
-            if (this.client) {
-              try { this.client.destroy(); } catch (e) {}
-            }
-            this.client = new Client({
-              intents: [...baseIntents, GatewayIntentBits.MessageContent],
-            });
-            this.setupEventHandlers();
-            await this.client.login(token);
-            console.log(`🎮 [DISCORD BOT] Conectado com suporte a prefixo ! como ${this.client.user.tag}!`);
-          } catch (intentErr2) {
-            if (intentErr2.message?.includes('disallowed intents')) {
-              console.warn('⚠️ [DISCORD BOT] Intents privilegiadas desativadas no Portal. Conectando em modo básico...');
-              if (this.client) {
-                try { this.client.destroy(); } catch (e) {}
-              }
-              this.client = new Client({ intents: baseIntents });
-              this.setupEventHandlers();
-              await this.client.login(token);
-              console.log(`🎮 [DISCORD BOT] Conectado em modo básico como ${this.client.user.tag}!`);
-            } else {
-              throw intentErr2;
-            }
-          }
-        } else {
-          throw intentErr;
-        }
-      }
-
-      this.status.running = true;
-      this.status.startedAt = new Date().toISOString();
-      this.status.lastError = null;
-      this.startLiveTrackersSyncLoop();
-      this.startScheduleReminderLoop();
-
-      // Register or update Slash Commands
-      await this.registerSlashCommands();
-
-      return { success: true, tag: this.client.user.tag, id: this.client.user.id };
-    } catch (err) {
-      console.error('❌ [DISCORD BOT] Erro ao iniciar bot:', err.message);
-      this.status.running = false;
-      this.status.lastError = err.message;
-      return { success: false, error: err.message };
-    }
+    return new Client({ intents });
   }
 
-  async stop() {
+  _destroyClientInstance(client) {
+    if (!client) return;
+    try {
+      client.destroy?.();
+    } catch {}
+  }
+
+  _cleanupResources() {
     if (this.dealsMonitorInterval) {
       clearInterval(this.dealsMonitorInterval);
       this.dealsMonitorInterval = null;
@@ -1850,11 +1797,177 @@ export class DiscordBotManager {
       this._initialUpdatesTimeout = null;
     }
     if (this.client) {
-      try {
-        this.client.destroy();
-      } catch (e) {}
+      const oldClient = this.client;
       this.client = null;
+      this._destroyClientInstance(oldClient);
     }
+  }
+
+  async _loginWithTimeout(client, token, timeoutMs = this._loginTimeoutMs) {
+    const ms = Math.max(25, Number(timeoutMs) || 45000);
+    let timer = null;
+    try {
+      return await Promise.race([
+        client.login(token),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`Timeout ao conectar no Gateway do Discord (${ms}ms).`));
+          }, ms);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  _scheduleStartBackoff() {
+    const backoffSteps = [20000, 40000, 60000, 120000, 300000];
+    const delayMs = backoffSteps[Math.min(this._consecutiveStartFailures, backoffSteps.length - 1)];
+    this._consecutiveStartFailures += 1;
+    this._nextStartAllowedAt = Date.now() + delayMs;
+    return delayMs;
+  }
+
+  async start({ force = false } = {}) {
+    const token = (this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
+    if (!token) {
+      this.status.lastError = 'Token do Bot Discord não configurado.';
+      return { success: false, error: this.status.lastError };
+    }
+
+    // Single-flight guard: never destroy an in-flight login attempt when ensureBotOnline ticks.
+    if (this._startPromise) {
+      return this._startPromise;
+    }
+
+    if (this.client && typeof this.client.isReady === 'function' && this.client.isReady() && !force) {
+      return {
+        success: true,
+        tag: this.client.user?.tag || null,
+        id: this.client.user?.id || null,
+      };
+    }
+
+    if (!force && this._nextStartAllowedAt > Date.now()) {
+      const retryAfterMs = this._nextStartAllowedAt - Date.now();
+      return {
+        success: false,
+        deferred: true,
+        retryAfterMs,
+        error: this.status.lastError || `Aguardando ${Math.ceil(retryAfterMs / 1000)}s para reconectar.`,
+      };
+    }
+
+    const generation = ++this._startGeneration;
+    this.isStarting = true;
+
+    const baseIntents = [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.GuildVoiceStates,
+    ];
+
+    const runPromise = (async () => {
+      const attemptLogin = async (intents, label) => {
+        const candidate = this._createDiscordClient(intents);
+        this.client = candidate;
+        this.setupEventHandlers();
+        try {
+          await this._loginWithTimeout(candidate, token);
+          if (generation !== this._startGeneration) {
+            this._destroyClientInstance(candidate);
+            if (this.client === candidate) this.client = null;
+            return { cancelled: true };
+          }
+          console.log(`🎮 [DISCORD BOT] Conectado ${label} como ${candidate.user?.tag || 'desconhecido'}!`);
+          return { cancelled: false };
+        } catch (err) {
+          this._destroyClientInstance(candidate);
+          if (this.client === candidate) this.client = null;
+          throw err;
+        }
+      };
+
+      try {
+        if (this.client) {
+          this._cleanupResources();
+        }
+
+        const isDisallowedIntents = (err) => String(err?.message || '').toLowerCase().includes('disallowed intents');
+        let result = null;
+        try {
+          result = await attemptLogin(
+            [...baseIntents, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers],
+            'com sucesso (com suporte a prefixo ! e Membros)'
+          );
+        } catch (intentErr) {
+          if (generation !== this._startGeneration) {
+            return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
+          }
+          if (!isDisallowedIntents(intentErr)) throw intentErr;
+
+          console.warn('⚠️ [DISCORD BOT] Tentando conexão sem GuildMembers...');
+          try {
+            result = await attemptLogin(
+              [...baseIntents, GatewayIntentBits.MessageContent],
+              'com suporte a prefixo !'
+            );
+          } catch (intentErr2) {
+            if (generation !== this._startGeneration) {
+              return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
+            }
+            if (!isDisallowedIntents(intentErr2)) throw intentErr2;
+
+            console.warn('⚠️ [DISCORD BOT] Intents privilegiadas desativadas no Portal. Conectando em modo básico...');
+            result = await attemptLogin(baseIntents, 'em modo básico');
+          }
+        }
+
+        if (result?.cancelled || generation !== this._startGeneration) {
+          return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
+        }
+
+        this.status.running = true;
+        this.status.startedAt = new Date().toISOString();
+        this.status.lastError = null;
+        this._consecutiveStartFailures = 0;
+        this._nextStartAllowedAt = 0;
+        this.startLiveTrackersSyncLoop();
+        this.startScheduleReminderLoop();
+
+        // Slash commands are registered once in the clientReady handler (after guilds cache is populated).
+        // If a client reports ready without firing clientReady later, registerSlashCommands() deduplicates via lock.
+        return { success: true, tag: this.client?.user?.tag || null, id: this.client?.user?.id || null };
+      } catch (err) {
+        if (generation !== this._startGeneration) {
+          return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
+        }
+        const retryDelayMs = this._scheduleStartBackoff();
+        const errMsg = err?.message || String(err);
+        console.error(
+          `❌ [DISCORD BOT] Erro ao iniciar bot: ${errMsg} (nova tentativa em ${Math.round(retryDelayMs / 1000)}s)`
+        );
+        this._cleanupResources();
+        this.status.running = false;
+        this.status.lastError = errMsg;
+        return { success: false, error: errMsg, retryAfterMs: retryDelayMs };
+      } finally {
+        if (this._startPromise === runPromise) {
+          this.isStarting = false;
+          this._startPromise = null;
+        }
+      }
+    })();
+
+    this._startPromise = runPromise;
+    return runPromise;
+  }
+
+  async stop() {
+    this._startGeneration += 1;
+    this.isStarting = false;
+    this._startPromise = null;
+    this._cleanupResources();
     this.status.running = false;
     this.status.tag = null;
     this.status.id = null;
@@ -1862,66 +1975,135 @@ export class DiscordBotManager {
     return { success: true };
   }
 
-  async registerSlashCommands() {
+  async registerSlashCommands({ force = false } = {}) {
     if (!this.client || !this.client.user) return;
+    if (this._slashRegPromise) return this._slashRegPromise;
+    if (!force && this._lastSlashRegAt && Date.now() - this._lastSlashRegAt < 30000) {
+      return;
+    }
+
     const token = (this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
     const clientId = (this.client.user?.id || this.config.clientId || '').trim();
 
     const commands = buildSlashCommands({ officialMaps: OFFICIAL_MAPS, treinoMaps: TREINO_MAPS });
 
-    try {
-      const rest = new REST({ version: '10' }).setToken(token);
-      const bodyPayload = commands.map((c) => c.toJSON());
+    const runRegistration = (async () => {
+      try {
+        const rest = new REST({ version: '10' }).setToken(token);
+        const bodyPayload = commands.map((c) => c.toJSON());
 
-      const guildIds = new Set();
-      if (this.config.guildId && this.config.guildId.trim()) {
-        guildIds.add(this.config.guildId.trim());
-      }
-      if (this.client?.guilds?.cache) {
-        for (const [gId] of this.client.guilds.cache) {
-          guildIds.add(gId);
+        const guildIds = new Set();
+        if (this.config.guildId && this.config.guildId.trim()) {
+          guildIds.add(this.config.guildId.trim());
+        }
+        if (this.client?.guilds?.cache) {
+          for (const [gId] of this.client.guilds.cache) {
+            guildIds.add(gId);
+          }
+        }
+
+        const plan = resolveSlashRegistrationTargets([...guildIds]);
+        console.log(`[DISCORD BOT] Registrando ${commands.length} Slash Commands (guilds=${plan.guildIds.length}, global=${plan.registerGlobal})...`);
+
+        if (plan.clearGlobal) {
+          // Remove comandos globais para evitar duplicatas visuais no menu "/" dos servidores
+          await rest.put(Routes.applicationCommands(clientId), {
+            body: [],
+          }).catch((e) => console.warn('[DISCORD BOT] Aviso limpeza global:', e.message));
+        }
+
+        if (plan.registerGlobal) {
+          await rest.put(Routes.applicationCommands(clientId), {
+            body: bodyPayload,
+          }).catch((e) => console.warn('[DISCORD BOT] Aviso registro global:', e.message));
+        }
+
+        for (const gId of plan.guildIds) {
+          await rest.put(Routes.applicationGuildCommands(clientId, gId), {
+            body: bodyPayload,
+          }).catch(() => {});
+        }
+        this._lastSlashRegAt = Date.now();
+        console.log(`✅ [DISCORD BOT] ${commands.length} Slash commands registrados sem duplicatas (${plan.guildIds.length} servidor(es) ativo(s))!`);
+      } catch (err) {
+        console.warn('[DISCORD BOT] Aviso ao registrar comandos slash:', err.message);
+      } finally {
+        if (this._slashRegPromise === runRegistration) {
+          this._slashRegPromise = null;
         }
       }
+    })();
 
-      const plan = resolveSlashRegistrationTargets([...guildIds]);
-      console.log(`[DISCORD BOT] Registrando ${commands.length} Slash Commands (guilds=${plan.guildIds.length}, global=${plan.registerGlobal})...`);
-
-      if (plan.clearGlobal) {
-        // Remove comandos globais para evitar duplicatas visuais no menu "/" dos servidores
-        await rest.put(Routes.applicationCommands(clientId), {
-          body: [],
-        }).catch((e) => console.warn('[DISCORD BOT] Aviso limpeza global:', e.message));
-      }
-
-      if (plan.registerGlobal) {
-        await rest.put(Routes.applicationCommands(clientId), {
-          body: bodyPayload,
-        }).catch((e) => console.warn('[DISCORD BOT] Aviso registro global:', e.message));
-      }
-
-      for (const gId of plan.guildIds) {
-        await rest.put(Routes.applicationGuildCommands(clientId, gId), {
-          body: bodyPayload,
-        }).catch(() => {});
-      }
-      console.log(`✅ [DISCORD BOT] ${commands.length} Slash commands registrados sem duplicatas (${plan.guildIds.length} servidor(es) ativo(s))!`);
-    } catch (err) {
-      console.warn('[DISCORD BOT] Aviso ao registrar comandos slash:', err.message);
-    }
+    this._slashRegPromise = runRegistration;
+    return runRegistration;
   }
 
   setupEventHandlers() {
+    const currentClient = this.client;
+    if (!currentClient || typeof currentClient.on !== 'function') return;
+
+    const isActiveClient = () => this.client === currentClient;
     const readyEvent = Events.ClientReady || 'clientReady';
-    this.client.on(readyEvent, () => {
-      this.client.user?.setActivity('CS2 Mix 5v5 \u2022 /mix ou @mencione', { type: 0 });
+
+    currentClient.on(readyEvent, () => {
+      if (!isActiveClient()) return;
+      this.status.running = true;
+      this.status.startedAt = new Date().toISOString();
+      this.status.lastError = null;
+      this._consecutiveStartFailures = 0;
+      this._nextStartAllowedAt = 0;
+      currentClient.user?.setActivity('CS2 Mix 5v5 \u2022 /mix ou @mencione', { type: 0 });
       this.registerSlashCommands().catch(() => {});
       this.startScheduledDealsMonitor();
       if (typeof this.startCs2UpdateRadarMonitor === 'function') {
         this.startCs2UpdateRadarMonitor();
       }
     });
+
+    currentClient.on('error', (err) => {
+      if (!isActiveClient()) return;
+      const errMsg = err?.message || String(err);
+      this.status.lastError = errMsg;
+      console.error('[DISCORD BOT] Erro no client Discord:', errMsg);
+    });
+
+    currentClient.on('shardError', (err, shardId) => {
+      if (!isActiveClient()) return;
+      const errMsg = err?.message || String(err);
+      this.status.lastError = `Shard ${shardId}: ${errMsg}`;
+      console.error(`[DISCORD BOT] Erro de WebSocket/shard (${shardId}):`, errMsg);
+    });
+
+    currentClient.on('shardDisconnect', (event, shardId) => {
+      if (!isActiveClient()) return;
+      const code = event?.code ?? 'desconhecido';
+      const reason = event?.reason ? ` (${event.reason})` : '';
+      this.status.running = false;
+      this.status.lastError = `Gateway desconectado (shard ${shardId}, código ${code})${reason}`;
+      console.warn(`[DISCORD BOT] ${this.status.lastError}`);
+    });
+
+    currentClient.on('shardReconnecting', (shardId) => {
+      if (!isActiveClient()) return;
+      console.warn(`[DISCORD BOT] Reconectando shard ${shardId} ao Gateway...`);
+    });
+
+    currentClient.on('shardResume', () => {
+      if (!isActiveClient()) return;
+      this.status.running = true;
+      this.status.lastError = null;
+      this._consecutiveStartFailures = 0;
+      this._nextStartAllowedAt = 0;
+    });
+
+    currentClient.on('warn', (info) => {
+      if (!isActiveClient()) return;
+      console.warn('[DISCORD BOT] Aviso Discord.js:', info);
+    });
+
     // Handle Text Messages with Prefix '!'
-    this.client.on('messageCreate', async (message) => {
+    currentClient.on('messageCreate', async (message) => {
+      if (!isActiveClient()) return;
       try {
         await this.handlePrefixCommand(message);
       } catch (err) {
@@ -1931,12 +2113,14 @@ export class DiscordBotManager {
     });
 
     // Monitor voice channel joins to notify when all mix players are in call
-    this.client.on('voiceStateUpdate', (oldState, newState) => {
+    currentClient.on('voiceStateUpdate', (oldState, newState) => {
+      if (!isActiveClient()) return;
       this.handleVoiceStateUpdate(oldState, newState).catch(() => {});
     });
 
     // Handle Slash Commands, Buttons, and Modals
-    this.client.on('interactionCreate', async (interaction) => {
+    currentClient.on('interactionCreate', async (interaction) => {
+      if (!isActiveClient()) return;
       try {
         if (interaction.isChatInputCommand()) {
           await this.handleChatCommand(interaction);

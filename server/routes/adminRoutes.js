@@ -460,7 +460,7 @@ export function registerAdminAndSocialRoutes(app, { io, rooms, discordBotManager
   });
 
   app.post('/api/discord/bot/start', sensitiveLimiter, requireAdmin, async (req, res) => {
-    const result = await discordBotManager.start();
+    const result = await discordBotManager.start({ force: true });
     res.json(result);
   });
 
