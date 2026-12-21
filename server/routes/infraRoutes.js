@@ -125,7 +125,9 @@ function processGsiDiscordNotifications(room, liveState, req) {
   ) {
     tracker.gameOverSent = true;
     const winnerRes = determineMatchWinner({ teamA: room.teamA, teamB: room.teamB, ...room }, liveState);
-    const winner = winnerRes.winnerLetter === 'A' ? (room.nameA || 'Time A') : (room.nameB || 'Time B');
+    const winner = winnerRes.winnerLetter === 'A'
+      ? (room.teamAName || room.nameA || 'Time A')
+      : (room.teamBName || room.nameB || 'Time B');
     sendDiscordWebhook({
       webhookUrl: room.discordWebhook,
       eventType: 'gsi_gameover',
@@ -207,13 +209,14 @@ export function registerInfraRoutes(app, { io, rooms, lifecycle, discordBotManag
     if (payload.isGameOver && (payload.phase === 'gameover' || (payload.scoreCT || 0) >= 13 || (payload.scoreTR || 0) >= 13)) {
       const winnerRes = determineMatchWinner({ teamA: room.teamA, teamB: room.teamB, ...room }, payload);
       const isWinnerA = winnerRes.winnerLetter === 'A';
-      const winnerName = isWinnerA ? (room.nameA || 'Time A') : (room.nameB || 'Time B');
-      const loserName = isWinnerA ? (room.nameB || 'Time B') : (room.nameA || 'Time A');
+      const winnerName = isWinnerA ? (room.teamAName || room.nameA || 'Time A') : (room.teamBName || room.nameB || 'Time B');
+      const loserName = isWinnerA ? (room.teamBName || room.nameB || 'Time B') : (room.teamAName || room.nameA || 'Time A');
       const winners = isWinnerA ? (room.teamA || []) : (room.teamB || []);
       const losers = isWinnerA ? (room.teamB || []) : (room.teamA || []);
       const scoreWinner = Math.max(payload.scoreCT || 0, payload.scoreTR || 0);
       const scoreLoser = Math.min(payload.scoreCT || 0, payload.scoreTR || 0);
       const matchKey = `${payload.mapName}-${scoreWinner}-${scoreLoser}`;
+      if (!Array.isArray(room.history)) room.history = [];
       const lastMatch = room.history[0];
       if (!lastMatch || lastMatch.key !== matchKey) {
         room.history.unshift({

@@ -6,6 +6,24 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'disc
  * Formats rich embeds with title, original price, claim deadline, image thumbnails, and claim buttons.
  */
 
+export function resolveEpicStoreUrl(item = {}) {
+  const candidates = [
+    item.offerMappings?.[0]?.pageSlug,
+    item.catalogNs?.mappings?.[0]?.pageSlug,
+    item.productSlug,
+    item.urlSlug,
+  ];
+  const validSlug = candidates.find((raw) => {
+    if (typeof raw !== 'string') return false;
+    const clean = raw.trim();
+    if (!clean || clean === '[]' || clean === 'null' || clean === 'undefined') return false;
+    return /^[a-z0-9][a-z0-9/_-]*$/i.test(clean);
+  });
+  if (!validSlug) return 'https://store.epicgames.com/pt-BR/free-games';
+  const cleaned = validSlug.trim().replace(/^\/+|\/+$/g, '');
+  return `https://store.epicgames.com/pt-BR/p/${cleaned}`;
+}
+
 export class FreeGamesRadarService {
   constructor() {
     this.cachedGames = null;
@@ -40,15 +58,8 @@ export class FreeGamesRadarService {
             ? `R$ ${(rawPrice / 100).toFixed(2).replace('.', ',')}`
             : 'Gratuito';
 
-        // Find slug
-        const slug =
-          item.productSlug ||
-          item.urlSlug ||
-          item.offerMappings?.[0]?.pageSlug ||
-          item.catalogNs?.mappings?.[0]?.pageSlug;
-        const storeUrl = slug
-          ? `https://store.epicgames.com/pt-BR/p/${slug}`
-          : 'https://store.epicgames.com/pt-BR/free-games';
+        // Find valid slug (Epic Holiday mystery items can return literal "[]" as productSlug)
+        const storeUrl = resolveEpicStoreUrl(item);
 
         // Find image
         const img =

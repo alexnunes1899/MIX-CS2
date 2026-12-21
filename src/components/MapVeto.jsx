@@ -165,7 +165,7 @@ export default function MapVeto({
   const deciderSidePicker = schedule[schedule.length - 1]?.sidePickBy || 'teamB';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-20">
       {/* Top Format & Pro Rule Bar */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
         <div className="flex items-center gap-2.5">

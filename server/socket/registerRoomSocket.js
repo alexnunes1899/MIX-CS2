@@ -1572,6 +1572,8 @@ export function registerRoomSocket({
       room.teamB = [];
       room.teamAName = null;
       room.teamBName = null;
+      room.nameA = null;
+      room.nameB = null;
       room.metrics = null;
       room.bannedMaps = [];
       room.pickedMaps = [];

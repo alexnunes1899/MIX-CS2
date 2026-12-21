@@ -1,19 +1,18 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertTriangle, HardDrive, Wifi, WifiOff, X, ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
 import { DEFAULT_PUBLIC_URL } from '../../shared/appConfig.js';
 
 export default function FailoverBanner({ roomId = 'MIX-PRO', roomPassword = '', socketConnected = true }) {
-  const [isLocalHost, setIsLocalHost] = useState(false);
+  const [isLocalHost] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+  });
   const [localAvailable, setLocalAvailable] = useState(false);
   const [checking, setChecking] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [dismissed, setDismissed] = useState(false);
   const [onlineAvailable, setOnlineAvailable] = useState(null);
-
-  useEffect(() => {
-    const host = window.location.hostname;
-    setIsLocalHost(host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.'));
-  }, []);
 
   // Check if local backup server on http://localhost:3000 is alive
   const checkLocalServer = async () => {

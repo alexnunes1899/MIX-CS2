@@ -273,7 +273,7 @@ export default function LandingPage({
       icon: Activity,
     },
     {
-      value: '39 SLASH COMMANDS',
+      value: '39 COMANDOS',
       label: 'Bot Discord Integrado',
       detail: 'Puxar call de voz, fila & radar ao vivo',
       accent: 'text-indigo-400 border-indigo-500/25 bg-indigo-500/10',

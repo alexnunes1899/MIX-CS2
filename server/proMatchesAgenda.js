@@ -167,8 +167,86 @@ export class ProMatchesAgendaService {
 
   parseLiquipediaMatchesHtml(html, nowMs = Date.now()) {
     if (!html || typeof html !== 'string') return [];
-    const tableBlocks = html.match(/<table[^>]*class="[^"]*infobox_matches_content[^"]*"[\s\S]*?<\/table>/gi) || [];
+    const normalizedHtml = html.replace(/&#95;/g, '_');
     const parsed = [];
+
+    // Format A: New Liquipedia match-ticker-card markup
+    if (normalizedHtml.includes('match-ticker-card')) {
+      const cards = normalizedHtml.split(/<div[^>]*class="(?:[^"]*\s)?match-ticker-card(?:\s[^"]*)?"/i).slice(1);
+      for (let i = 0; i < cards.length; i++) {
+        const block = cards[i];
+        const tsMatch = block.match(/data-match-timestamp="(\d+)"/i) || block.match(/data-timestamp="(\d+)"/i);
+        const epochMs = tsMatch ? Number(tsMatch[1]) * 1000 : nowMs;
+        if (epochMs < nowMs - 4 * 60 * 60 * 1000) continue;
+
+        const oppBlocks = block.split(/<div[^>]*class="[^"]*\bmatch-ticker-card__opponent\b(?!-score)[^"]*"/i).slice(1);
+        if (oppBlocks.length < 2) continue;
+
+        const extractOpponent = (oppHtml) => {
+          const nameMatch =
+            oppHtml.match(/<div[^>]*class="[^"]*\bteam-name\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i) ||
+            oppHtml.match(/<div[^>]*class="[^"]*\bteam-bracketname\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i) ||
+            oppHtml.match(/<div[^>]*class="[^"]*\bteam-shortname\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i) ||
+            oppHtml.match(/title="([^"]+)"/i);
+          const scoreMatch = oppHtml.match(/<div[^>]*class="[^"]*\bmatch-ticker-card__opponent-score\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+          const name = stripHtmlTags(nameMatch?.[1] || '');
+          const scoreNum = parseInt(stripHtmlTags(scoreMatch?.[1] || ''), 10);
+          return {
+            name,
+            score: Number.isFinite(scoreNum) ? scoreNum : 0,
+            hasScore: Number.isFinite(scoreNum),
+          };
+        };
+
+        const oppA = extractOpponent(oppBlocks[0]);
+        const oppB = extractOpponent(oppBlocks[1]);
+        if (!oppA.name || !oppB.name) continue;
+
+        const headerInfo = stripHtmlTags(
+          (block.match(/<div[^>]*class="[^"]*\bmatch-ticker-card__header-info\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1] || ''
+        );
+        const formatMatch = headerInfo.match(/Bo\d+/i) || block.match(/\bBo\d+\b/i);
+        const format = formatMatch ? formatMatch[0].toUpperCase().replace('BO', 'MD') : 'MD3';
+
+        const isExplicitLive =
+          /match-ticker-card--live|timer-object-countdown-live/i.test(block) ||
+          (epochMs <= nowMs && epochMs >= nowMs - 3 * 60 * 60 * 1000);
+        const status = isExplicitLive ? 'LIVE' : 'UPCOMING';
+        const hasScores = oppA.hasScore || oppB.hasScore;
+
+        const tourneySegment = block.split(/match-ticker-card-tournament/i)[1] || '';
+        const rawTourneyTitle =
+          (tourneySegment.match(/title="([^"]+)"/i) || [])[1] ||
+          (tourneySegment.match(/alt="([^"]+)"/i) || [])[1] ||
+          '';
+        const tournament = stripHtmlTags(rawTourneyTitle.split('#')[0].replace(/\//g, ' ')).slice(0, 70) || 'Campeonato CS2';
+
+        const { timeBRT, dateBRT } = formatBrtDateTime(epochMs);
+        const isBrMatch = isBrTeamName(oppA.name) || isBrTeamName(oppB.name);
+
+        parsed.push({
+          id: `lp-${epochMs}-${i}`,
+          teamA: { name: oppA.name, flag: isBrTeamName(oppA.name) ? '🇧🇷' : '🌐', score: oppA.score },
+          teamB: { name: oppB.name, flag: isBrTeamName(oppB.name) ? '🇧🇷' : '🌐', score: oppB.score },
+          status,
+          currentMap: status === 'LIVE' && hasScores ? `${format} (${oppA.score}-${oppB.score})` : format,
+          format,
+          tournament,
+          timeBRT,
+          dateBRT,
+          streamUrl: isBrMatch ? 'https://www.twitch.tv/gaules' : 'https://liquipedia.net/counterstrike/Liquipedia:Matches',
+          hltvUrl: 'https://www.hltv.org/matches',
+          isBrMatch,
+          beginAtTs: epochMs,
+        });
+      }
+      if (parsed.length > 0) {
+        return this._sortAndPrioritize(parsed).slice(0, 10);
+      }
+    }
+
+    // Format B: Legacy infobox_matches_content table markup
+    const tableBlocks = html.match(/<table[^>]*class="[^"]*infobox_matches_content[^"]*"[\s\S]*?<\/table>/gi) || [];
 
     for (let i = 0; i < tableBlocks.length; i++) {
       const block = tableBlocks[i];
@@ -238,6 +316,7 @@ export class ProMatchesAgendaService {
         headers: {
           'User-Agent': 'CS2MixHubBot/1.0 (https://github.com/alexnunes1899/MIX-CS2)',
           Accept: 'application/json',
+          'Accept-Encoding': 'gzip',
         },
         signal: AbortSignal.timeout(6000),
       }

@@ -1,20 +1,33 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { ButtonStyle } from 'discord.js';
-import {
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs2mix-gsi-test-'));
+process.env.DATA_DIR = tempDir;
+
+const {
   handleGsiPayload,
   getGsiState,
   clearRoomGsiState,
   generateGsiConfig,
   generateGsiPowerShellInstaller,
-} from '../server/gsi.js';
-import { DiscordBotManager } from '../server/discordBot.js';
-import {
+} = await import('../server/gsi.js');
+const { DiscordBotManager } = await import('../server/discordBot.js');
+const {
   normalizeMapName,
   determineMatchWinner,
   computeMatchMvp,
   computeMatchPerformers,
-} from '../server/matchHistory.js';
+} = await import('../server/matchHistory.js');
+
+after(() => {
+  try {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  } catch {}
+});
 
 test('handleGsiPayload isolates state across rooms and clears cleanly', () => {
   clearRoomGsiState('ROOM_A');

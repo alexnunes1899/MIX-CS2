@@ -71,20 +71,20 @@ export default function QuickVetoModal({
         </button>
 
         {/* Title */}
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/25 to-sky-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40 shadow-lg">
+        <div className="flex items-start gap-3 mb-4 pr-12">
+          <div className="w-11 h-11 shrink-0 rounded-2xl bg-gradient-to-br from-amber-500/25 to-sky-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40 shadow-lg">
             <Swords size={22} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg sm:text-xl font-black font-heading text-white tracking-wide">
                 Pick & Ban Oficial CS2 (Padrão Pro)
               </h2>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
                 VALVE MAJOR / HLTV
               </span>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 mt-0.5">
               Sistema oficial de Veto com Bans, Picks de Mapa, Escolha de Lado (CT/TR/Faca) e Decider
             </p>
           </div>

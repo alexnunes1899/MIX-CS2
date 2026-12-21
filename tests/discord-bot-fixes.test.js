@@ -39,7 +39,7 @@ const {
 import { PermissionsBitField } from 'discord.js';
 import { DISCORD_BOT_PERMISSIONS } from '../shared/appConfig.js';
 import { OFFICIAL_MAPS } from '../server/discord/constants.js';
-import { freeGamesRadar } from '../server/freeGamesRadar.js';
+import { freeGamesRadar, resolveEpicStoreUrl } from '../server/freeGamesRadar.js';
 import { ProMatchesAgendaService } from '../server/proMatchesAgenda.js';
 
 after(() => {
@@ -552,6 +552,57 @@ test('ProMatchesAgendaService parses Liquipedia matches in BRT and shows honest 
   const desc = emptyEmbed.embeds[0].toJSON().description;
   assert.match(desc, /HTTP 429/);
   assert.doesNotMatch(desc, /2 x 0|13 x 9/);
+
+  // New Liquipedia match-ticker-card markup (with MediaWiki &#95; escaping)
+  const cardHtml = `
+    <div class="match-ticker-card" data-match-timestamp="${futureEpoch}">
+      <div class="match-ticker-card&#95;&#95;header">
+        <div class="match-ticker-card&#95;&#95;header-info">Playoffs - Bo5</div>
+      </div>
+      <div class="match-ticker-card&#95;&#95;opponents">
+        <div class="match-ticker-card&#95;&#95;opponent">
+          <div class="block-team"><div class="team-name">paiN Gaming</div></div>
+          <div class="match-ticker-card&#95;&#95;opponent-score">1</div>
+        </div>
+        <div class="match-ticker-card&#95;&#95;opponent">
+          <div class="block-team"><div class="team-name">Team Liquid</div></div>
+          <div class="match-ticker-card&#95;&#95;opponent-score">0</div>
+        </div>
+      </div>
+      <div class="match-ticker-card-tournament"><a title="BLAST_Open/2026#Playoffs">BLAST</a></div>
+    </div>
+  `;
+  const parsedCards = svc.parseLiquipediaMatchesHtml(cardHtml);
+  assert.equal(parsedCards.length, 1);
+  assert.equal(parsedCards[0].teamA.name, 'paiN Gaming');
+  assert.equal(parsedCards[0].teamB.name, 'Team Liquid');
+  assert.equal(parsedCards[0].format, 'MD5');
+  assert.equal(parsedCards[0].isBrMatch, true);
+  assert.equal(parsedCards[0].tournament, 'BLAST_Open 2026');
+  assert.match(parsedCards[0].timeBRT, /\d{2}:\d{2} BRT/);
+});
+
+test('resolveEpicStoreUrl rejects placeholder "[]" productSlug and picks valid slug or fallback', () => {
+  assert.equal(
+    resolveEpicStoreUrl({
+      productSlug: '[]',
+      urlSlug: 'holidaysale-mysterygame7-2026',
+      offerMappings: [],
+      catalogNs: { mappings: [] },
+    }),
+    'https://store.epicgames.com/pt-BR/p/holidaysale-mysterygame7-2026'
+  );
+  assert.equal(
+    resolveEpicStoreUrl({ productSlug: '[]', urlSlug: '[]' }),
+    'https://store.epicgames.com/pt-BR/free-games'
+  );
+  assert.equal(
+    resolveEpicStoreUrl({
+      productSlug: 'old-slug',
+      offerMappings: [{ pageSlug: 'real-game-slug' }],
+    }),
+    'https://store.epicgames.com/pt-BR/p/real-game-slug'
+  );
 });
 
 test('handlePrefixCommand routes @Bot natural-language mentions without ReferenceError', async (t) => {
