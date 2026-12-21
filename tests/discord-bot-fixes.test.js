@@ -1763,3 +1763,84 @@ test('DiscordBotManager lifecycle: single-flight start, backoff/force, timeout, 
   }));
   assert.deepEqual(httpErrHealth, { serverUp: false, botOnline: false, reason: 'HTTP 503' });
 });
+
+test('DiscordBotManager probeDiscordGateway and getCleanToken detect Cloudflare 429, 401, exhausted sessions and sanitize debug stages', async (t) => {
+  const bot = createBot(t);
+  bot.client = null;
+  bot.config.token = '  "Bot abc.def.ghi"  ';
+  assert.equal(bot.getCleanToken(), 'abc.def.ghi');
+
+  // Cloudflare HTML 429 response
+  bot._gatewayFetch = async () => ({
+    ok: false,
+    status: 429,
+    headers: new Map([
+      ['content-type', 'text/html; charset=UTF-8'],
+      ['cf-ray', 'abc123-GRU'],
+      ['retry-after', '180'],
+    ]),
+    text: async () => '<html><title>Attention Required | Cloudflare Error 1015</title></html>',
+  });
+  const cf429 = await bot.start({ force: true });
+  assert.equal(cf429.success, false);
+  assert.equal(bot.getStatus().gatewayCheck.httpStatus, 429);
+  assert.equal(bot.getStatus().gatewayCheck.cfBlocked, true);
+  assert.equal(bot.getStatus().gatewayCheck.cfRay, 'abc123-GRU');
+  assert.match(bot.getStatus().lastError, /Cloudflare/);
+  assert.ok(cf429.retryAfterMs >= 180000);
+
+  // HTTP 401 invalid token
+  bot._gatewayFetch = async () => ({
+    ok: false,
+    status: 401,
+    headers: new Map([['content-type', 'application/json']]),
+    text: async () => '{"message":"401: Unauthorized","code":0}',
+  });
+  const inv401 = await bot.start({ force: true });
+  assert.equal(inv401.success, false);
+  assert.equal(bot.getStatus().gatewayCheck.httpStatus, 401);
+  assert.match(bot.getStatus().lastError, /401/);
+
+  // HTTP 200 with session_start_limit.remaining === 0
+  bot._gatewayFetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: new Map([['content-type', 'application/json']]),
+    json: async () => ({ session_start_limit: { total: 1000, remaining: 0, reset_after: 3600000 } }),
+  });
+  const exhausted = await bot.probeDiscordGateway('abc.def.ghi');
+  assert.equal(exhausted.ok, false);
+  assert.equal(exhausted.remainingSessions, 0);
+  assert.match(exhausted.detail, /0\/1000/);
+
+  // HTTP 200 OK proceeds to client login and ignores secret debug lines
+  bot._gatewayFetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: new Map([['content-type', 'application/json']]),
+    json: async () => ({ session_start_limit: { total: 1000, remaining: 995, reset_after: 500000 } }),
+  });
+  const handlers = new Map();
+  bot._clientFactory = () => ({
+    user: { id: '123', tag: 'Bot#1', setActivity() {} },
+    guilds: { cache: new Map() },
+    ws: { ping: 25 },
+    isReady: () => true,
+    on(ev, fn) {
+      handlers.set(ev, fn);
+    },
+    destroy() {},
+    async login() {},
+  });
+  const okRes = await bot.start({ force: true });
+  assert.equal(okRes.success, true);
+  assert.equal(bot.getStatus().gatewayCheck.ok, true);
+  assert.equal(bot.getStatus().gatewayCheck.remainingSessions, 995);
+
+  bot._lastGatewayStage = 'initial';
+  handlers.get('debug')('Provided token: SECRET_TOKEN_SHOULD_NOT_APPEAR');
+  assert.equal(bot._lastGatewayStage, 'initial');
+  handlers.get('debug')('[WS => Shard 0] Connecting to wss://gateway.discord.gg');
+  assert.match(bot._lastGatewayStage, /Connecting to wss:\/\/gateway\.discord\.gg/);
+  await bot.stop();
+});

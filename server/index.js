@@ -1,10 +1,15 @@
 import express from 'express';
 import http from 'http';
 import fs from 'fs';
+import dns from 'dns';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+
+try {
+  dns.setDefaultResultOrder?.('ipv4first');
+} catch {}
 
 import { buildAllowedOriginChecker, getSessionUser, isAdminRequest } from './authSession.js';
 import { createRoomLifecycle, buildPublicRoomsList, sanitizeInput } from './roomHelpers.js';

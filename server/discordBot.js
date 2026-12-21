@@ -285,6 +285,9 @@ export class DiscordBotManager {
     this._lastSlashRegAt = 0;
     this._loginTimeoutMs = 45000;
     this._clientFactory = null;
+    this._gatewayFetch = null;
+    this.gatewayCheck = null;
+    this._lastGatewayStage = '';
     this.onCs2UpdateReleased = null;
     cs2NewsRadar.setGeminiApiKeyProvider(() => this.config?.geminiApiKey || process.env.GEMINI_API_KEY || '');
 
@@ -1739,6 +1742,7 @@ export class DiscordBotManager {
         running: true,
         starting: Boolean(this.isStarting),
         nextRetryAt: null,
+        gatewayCheck: this.gatewayCheck,
         tag: this.client.user?.tag || null,
         id: this.client.user?.id || null,
         guildCount: this.client.guilds.cache.size,
@@ -1752,9 +1756,136 @@ export class DiscordBotManager {
       running: false,
       starting: Boolean(this.isStarting),
       nextRetryAt: this._nextStartAllowedAt > Date.now() ? new Date(this._nextStartAllowedAt).toISOString() : null,
+      gatewayCheck: this.gatewayCheck,
       config: safeConfig,
       activeMixesCount: uniqueMixesCount,
     };
+  }
+
+  getCleanToken() {
+    const raw = String(this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
+    return raw.replace(/^["']|["']$/g, '').trim().replace(/^(Bot|Bearer)\s+/i, '').trim();
+  }
+
+  async probeDiscordGateway(token) {
+    const fetchImpl = typeof this._gatewayFetch === 'function' ? this._gatewayFetch : fetch;
+    const checkedAt = new Date().toISOString();
+    try {
+      const res = await fetchImpl('https://discord.com/api/v10/gateway/bot', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bot ${token}`,
+          'User-Agent': 'DiscordBot (https://github.com/alexnunes1899/MIX-CS2, 1.0)',
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+
+      const contentType = String(res.headers?.get?.('content-type') || '');
+      const cfRay = res.headers?.get?.('cf-ray') || null;
+      const retryAfterRaw = res.headers?.get?.('retry-after');
+      const retryAfterSec = retryAfterRaw ? Math.ceil(Number(retryAfterRaw)) || null : null;
+      const isGlobal = res.headers?.get?.('x-ratelimit-global') === 'true';
+
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const remaining = data?.session_start_limit?.remaining;
+        const total = data?.session_start_limit?.total;
+        const resetAfterMs = Number(data?.session_start_limit?.reset_after || 0);
+        const resetAfterSec = resetAfterMs > 0 ? Math.ceil(resetAfterMs / 1000) : null;
+
+        if (typeof remaining === 'number' && remaining <= 0) {
+          const check = {
+            ok: false,
+            httpStatus: 200,
+            cfBlocked: false,
+            cfRay,
+            retryAfterSec: resetAfterSec,
+            remainingSessions: 0,
+            resetAfterSec,
+            detail: `Limite diário de sessões Discord esgotado (0/${total || '?'}, reset em ${resetAfterSec ? `${Math.ceil(resetAfterSec / 60)}min` : '?'}).`,
+            checkedAt,
+          };
+          this.gatewayCheck = check;
+          return check;
+        }
+
+        const check = {
+          ok: true,
+          httpStatus: res.status,
+          cfBlocked: false,
+          cfRay,
+          retryAfterSec: null,
+          remainingSessions: typeof remaining === 'number' ? remaining : null,
+          resetAfterSec,
+          detail: 'REST gateway/bot OK',
+          checkedAt,
+        };
+        this.gatewayCheck = check;
+        return check;
+      }
+
+      const bodyText = await res.text().catch(() => '');
+      const bodySnippet = bodyText.replace(/\s+/g, ' ').slice(0, 180);
+      const cfBlocked =
+        contentType.includes('text/html') ||
+        /cloudflare|attention required|error\s*1015|you are being rate limited/i.test(bodyText);
+
+      let detail = `Discord API retornou HTTP ${res.status}`;
+      let minBackoffMs = null;
+
+      if (res.status === 429) {
+        const retryTxt = retryAfterSec ? `, retry-after=${retryAfterSec}s` : '';
+        detail = cfBlocked
+          ? `HTTP 429 (Cloudflare bloqueando/limitando IP compartilhado${retryTxt}${cfRay ? `, cf-ray=${cfRay}` : ''}).`
+          : `HTTP 429 rate-limit Discord${isGlobal ? ' global' : ''}${retryTxt}.`;
+        if (retryAfterSec) {
+          minBackoffMs = Math.min(Math.max(retryAfterSec * 1000, 60000), 15 * 60 * 1000);
+        } else {
+          minBackoffMs = 5 * 60 * 1000;
+        }
+      } else if (res.status === 401) {
+        detail = 'HTTP 401: DISCORD_BOT_TOKEN inválido ou revogado no Developer Portal.';
+        minBackoffMs = 10 * 60 * 1000;
+      } else if (res.status === 403) {
+        detail = cfBlocked
+          ? `HTTP 403 (bloqueio Cloudflare no IP do servidor${cfRay ? `, cf-ray=${cfRay}` : ''}).`
+          : `HTTP 403 proibido ao consultar gateway/bot (${bodySnippet || 'sem detalhes'}).`;
+        minBackoffMs = 5 * 60 * 1000;
+      } else if (bodySnippet) {
+        detail = `Discord API HTTP ${res.status}: ${bodySnippet}`;
+      }
+
+      const check = {
+        ok: false,
+        httpStatus: res.status,
+        cfBlocked,
+        cfRay,
+        retryAfterSec,
+        remainingSessions: null,
+        resetAfterSec: null,
+        minBackoffMs,
+        detail,
+        checkedAt,
+      };
+      this.gatewayCheck = check;
+      return check;
+    } catch (err) {
+      const code = err?.cause?.code || err?.name || '';
+      const msg = err?.message || String(err);
+      const check = {
+        ok: false,
+        httpStatus: null,
+        cfBlocked: false,
+        cfRay: null,
+        retryAfterSec: null,
+        remainingSessions: null,
+        resetAfterSec: null,
+        detail: `Falha de rede no pre-check gateway/bot: ${code ? `${code} — ` : ''}${msg}`,
+        checkedAt,
+      };
+      this.gatewayCheck = check;
+      return check;
+    }
   }
 
   _createDiscordClient(intents) {
@@ -1811,7 +1942,8 @@ export class DiscordBotManager {
         client.login(token),
         new Promise((_, reject) => {
           timer = setTimeout(() => {
-            reject(new Error(`Timeout ao conectar no Gateway do Discord (${ms}ms).`));
+            const stageNote = this._lastGatewayStage ? ` [etapa: ${this._lastGatewayStage}]` : '';
+            reject(new Error(`Timeout ao conectar no Gateway do Discord (${ms}ms)${stageNote}.`));
           }, ms);
         }),
       ]);
@@ -1820,16 +1952,17 @@ export class DiscordBotManager {
     }
   }
 
-  _scheduleStartBackoff() {
+  _scheduleStartBackoff(minDelayMs = 0) {
     const backoffSteps = [20000, 40000, 60000, 120000, 300000];
-    const delayMs = backoffSteps[Math.min(this._consecutiveStartFailures, backoffSteps.length - 1)];
+    const stepDelay = backoffSteps[Math.min(this._consecutiveStartFailures, backoffSteps.length - 1)];
+    const delayMs = Math.max(stepDelay, Number(minDelayMs) || 0);
     this._consecutiveStartFailures += 1;
     this._nextStartAllowedAt = Date.now() + delayMs;
     return delayMs;
   }
 
   async start({ force = false } = {}) {
-    const token = (this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
+    const token = this.getCleanToken();
     if (!token) {
       this.status.lastError = 'Token do Bot Discord não configurado.';
       return { success: false, error: this.status.lastError };
@@ -1860,6 +1993,7 @@ export class DiscordBotManager {
 
     const generation = ++this._startGeneration;
     this.isStarting = true;
+    this._lastGatewayStage = 'pre-check gateway/bot';
 
     const baseIntents = [
       GatewayIntentBits.Guilds,
@@ -1891,6 +2025,21 @@ export class DiscordBotManager {
       try {
         if (this.client) {
           this._cleanupResources();
+        }
+
+        // Run fast REST probe in production (or when _gatewayFetch is injected in tests)
+        // so HTTP 429 / Cloudflare / 401 / session limit errors surface immediately instead of hanging 45s.
+        if (!this._clientFactory || typeof this._gatewayFetch === 'function') {
+          const probe = await this.probeDiscordGateway(token);
+          if (generation !== this._startGeneration) {
+            return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
+          }
+          if (!probe.ok) {
+            const err = new Error(probe.detail);
+            err.minBackoffMs = probe.minBackoffMs || (probe.retryAfterSec ? probe.retryAfterSec * 1000 : 0);
+            throw err;
+          }
+          this._lastGatewayStage = 'REST OK, iniciando client.login()';
         }
 
         const isDisallowedIntents = (err) => String(err?.message || '').toLowerCase().includes('disallowed intents');
@@ -1942,7 +2091,7 @@ export class DiscordBotManager {
         if (generation !== this._startGeneration) {
           return { success: false, cancelled: true, error: 'Inicialização cancelada.' };
         }
-        const retryDelayMs = this._scheduleStartBackoff();
+        const retryDelayMs = this._scheduleStartBackoff(err?.minBackoffMs || 0);
         const errMsg = err?.message || String(err);
         console.error(
           `❌ [DISCORD BOT] Erro ao iniciar bot: ${errMsg} (nova tentativa em ${Math.round(retryDelayMs / 1000)}s)`
@@ -1982,7 +2131,7 @@ export class DiscordBotManager {
       return;
     }
 
-    const token = (this.config.token || process.env.DISCORD_BOT_TOKEN || '').trim();
+    const token = this.getCleanToken();
     const clientId = (this.client.user?.id || this.config.clientId || '').trim();
 
     const commands = buildSlashCommands({ officialMaps: OFFICIAL_MAPS, treinoMaps: TREINO_MAPS });
@@ -2099,6 +2248,19 @@ export class DiscordBotManager {
     currentClient.on('warn', (info) => {
       if (!isActiveClient()) return;
       console.warn('[DISCORD BOT] Aviso Discord.js:', info);
+    });
+
+    currentClient.on('debug', (info) => {
+      if (!isActiveClient()) return;
+      const line = String(info || '');
+      if (!line || /provided token|authorization|bearer/i.test(line)) return;
+      if (/429|rate.?limit|gateway|connect|identify|hello|ready|session|shard|websocket|close|resume|heartbeat/i.test(line)) {
+        const sanitized = line.replace(/\s+/g, ' ').slice(0, 140);
+        this._lastGatewayStage = sanitized;
+        if (/429|rate.?limit|error|failed|unable|invalid|close|disconnect/i.test(sanitized)) {
+          console.warn('[DISCORD BOT DEBUG]', sanitized);
+        }
+      }
     });
 
     // Handle Text Messages with Prefix '!'
