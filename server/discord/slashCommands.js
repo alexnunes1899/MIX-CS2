@@ -117,11 +117,11 @@ export function buildSlashCommands({ officialMaps = [], treinoMaps = [] } = {}) 
 
     new SlashCommandBuilder()
       .setName('treino')
-      .setDescription('Envia o pacote completo de treino LXN (treino.cfg + guia + até 12 spawns TR no Numpad)')
+      .setDescription('Envia o treino fácil CS2 (treino.cfg + guia + até 15 spawns TR reais no Numpad)')
       .addStringOption((opt) =>
         opt
           .setName('mapa')
-          .setDescription('Mapa para destacar os spawns TR (Mirage 12 spawns | outros 10/5 spawns)')
+          .setDescription('Mapa para destacar os spawns TR (Dust2 15 | Anubis/Overpass 11 | Mirage 10)')
           .setRequired(false)
           .addChoices(...treinoMaps.map((m) => ({ name: m.name, value: m.id })))
       ),
