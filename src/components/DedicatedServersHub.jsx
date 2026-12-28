@@ -1762,41 +1762,55 @@ pause
                   </ol>
                 </div>
 
-                {/* Pack Treino Completo LXN Box */}
-                <div className="bg-slate-900/90 border border-amber-500/40 rounded-3xl p-6 space-y-3.5 shadow-xl">
-                  <div className="flex items-center justify-between gap-2">
+                {/* Pack Treino Fácil CS2 Box */}
+                <div className="bg-slate-900/90 border border-emerald-500/40 rounded-3xl p-6 space-y-3.5 shadow-xl">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h4 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                      <Sparkles size={16} className="text-amber-400" />
-                      Pack Treino Completo LXN (treino.cfg)
+                      <Sparkles size={16} className="text-emerald-400" />
+                      Treino Fácil CS2 (.zip + instalar-treino.bat)
                     </h4>
-                    <span className="text-[10px] font-mono text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
-                      Até 12 Spawns Numpad
+                    <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                      Instalação em 2 cliques
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Treine granadas, <code className="text-amber-300 font-mono">noclip</code>, câmera lenta (<code className="font-mono">K/I</code>) e os spawns exatos da base TR nos <strong>12 mapas do CS2</strong> — <strong>Mirage (12 spawns por fileira: 1–0, Del e Enter)</strong>, demais 9 competitivos (10 spawns) e Office/Italy (5 spawns).
+                    Spawns TR reais conferidos em <strong>28/12/2026</strong> (<strong>Dust 2:</strong> 15 • <strong>Anubis/Overpass:</strong> 11 • <strong>Mirage:</strong> 10 • <strong>Nuke/Train:</strong> 6 • <strong>Cache/Inferno/Ancient/Vertigo:</strong> 5 • <strong>Office/Italy:</strong> 5*).
                   </p>
+                  <ol className="text-[11px] text-slate-300 space-y-1 list-decimal list-inside bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+                    <li>Baixe o <code className="text-emerald-300 font-mono">treino-cs2-para-amigos.zip</code> e extraia os 2 arquivos juntos.</li>
+                    <li>Dê 2 cliques em <code className="text-amber-300 font-mono">instalar-treino.bat</code> (acha o CS2 e faz backup automático).</li>
+                    <li>No modo Treino, abra o console (<code className="font-mono">'</code>) e digite <code className="text-emerald-300 font-mono">exec treino; mirage</code>.</li>
+                    <li>Use o Numpad para ir aos spawns e digite <code className="text-amber-300 font-mono">reset</code> ao terminar.</li>
+                  </ol>
                   <div className="flex flex-wrap gap-2">
+                    <a
+                      href="/api/treino/zip"
+                      download="treino-cs2-para-amigos.zip"
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-500/20"
+                    >
+                      <Download size={13} />
+                      <span>Baixar Pacote Fácil (.zip)</span>
+                    </a>
                     <a
                       href="/api/treino/cfg"
                       download="treino.cfg"
-                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold text-xs flex items-center gap-1.5 transition-colors"
                     >
                       <Download size={13} />
-                      <span>Baixar treino.cfg</span>
+                      <span>Só treino.cfg</span>
                     </a>
                     <a
                       href="/api/treino/leia-me"
                       download="LEIA-ME.md"
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors"
                     >
                       <FileCode size={13} className="text-sky-400" />
-                      <span>Baixar LEIA-ME</span>
+                      <span>LEIA-ME</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => handleCopy('exec treino; mirage', 'treino-cmd-srv')}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-mono font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedKey === 'treino-cmd-srv' ? <Check size={13} /> : <Copy size={13} />}
                       <span>{copiedKey === 'treino-cmd-srv' ? 'Copiado!' : 'exec treino; mirage'}</span>

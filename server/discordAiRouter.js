@@ -450,18 +450,17 @@ export function buildDeterministicCoachReply(query, context) {
     const mapCmdHint = mapKey ? `exec treino; ${mapKey}` : 'exec treino; mirage';
     return {
       source: 'local',
-      title: '🎯 Guia Rápido • Pack Treino Completo LXN (treino.cfg)',
+      title: '🎯 Guia Rápido • Treino Fácil CS2 (treino.cfg)',
       body:
-        `**Como ativar:** Salve em \`game\\csgo\\cfg\\treino.cfg\` (ou use \`!treino\` para baixar direto aqui) e digite no console:\n` +
+        `**Como instalar:** Baixe o \`.zip\` fácil no site (com \`instalar-treino.bat\`) ou use \`!treino\` e salve em \`game\\csgo\\cfg\\treino.cfg\`. No console digite:\n` +
         `\`${mapCmdHint}\`\n\n` +
         `**Teclas do Treino:**\n` +
         `• **\`P\`** — Repetir última granada (\`sv_rethrow_last_grenade\`)\n` +
         `• **\`N\`** — Voar (\`noclip\`) • **\`O\`** — Kit AWP + Colete + Granadas\n` +
         `• **\`K\` / \`I\`** — Câmera lenta (\`0.3x\`) / Velocidade normal (\`1.0x\`)\n` +
         `• **\`U\`** — Reiniciar round • **\`L\`** — Raio-X modelos\n` +
-        `• **Mirage (12 spawns por fileira):** \`1–4\` Frente • \`5–8\` Meio • \`9, 0, Del, Enter\` Fundo/A\n` +
-        `• **Demais 9 competitivos (Num \`1–0\`):** \`cache\`, \`anubis\`, \`inferno\`, \`dust2\`, \`ancient\`, \`nuke\`, \`overpass\`, \`vertigo\`, \`train\`\n` +
-        `• **Reféns (Num \`1–5\`):** \`office\`, \`italy\` • **\`reset\`** — Limpa \`KP_1–KP_0, Del, Enter\` e recarrega \`autoexec\``,
+        `• **Spawns TR:** \`dust2\` (15: \`1–0, Del, Enter, +, -, *\`) • \`anubis\` / \`overpass\` (11: \`1–0 + Del\`) • \`mirage\` (10: \`1–0\`) • \`nuke\` / \`train\` (6) • \`cache\` / \`inferno\` / \`ancient\` / \`vertigo\` / \`office*\` / \`italy*\` (5)\n` +
+        `• **\`reset\`** — Limpa \`KP_1–KP_0, Del, Enter, +, -, *\` e recarrega \`autoexec\``,
     };
   }
 

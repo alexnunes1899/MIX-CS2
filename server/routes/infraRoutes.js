@@ -24,7 +24,14 @@ import {
 import { sanitizeRconCommand, normalizeRoomId, resolveSafeBaseUrl } from '../utils/security.js';
 import { setBounded } from '../utils/boundedMap.js';
 import { DEFAULT_PUBLIC_URL } from '../../shared/appConfig.js';
-import { buildTreinoCfg, buildTreinoLeiaMeMd, resolveTreinoMapKey, TREINO_MAPS } from '../../shared/treinoCfg.js';
+import {
+  buildTreinoCfg,
+  buildTreinoInstallerBat,
+  buildTreinoLeiaMeMd,
+  resolveTreinoMapKey,
+  TREINO_MAPS,
+} from '../../shared/treinoCfg.js';
+import { createZipBuffer } from '../utils/zip.js';
 
 const ALLOWED_AVATAR_PROXY_HOSTS = new Set([
   'avatars.steamstatic.com',
@@ -663,6 +670,26 @@ export function registerInfraRoutes(app, { io, rooms, lifecycle, discordBotManag
     }
   });
 
+  app.get('/api/treino/zip', (req, res) => {
+    const cfgContent = buildTreinoCfg(req.query || {});
+    const batContent = buildTreinoInstallerBat();
+    const zipBuffer = createZipBuffer([
+      { name: 'treino.cfg', content: cfgContent },
+      { name: 'instalar-treino.bat', content: batContent },
+    ]);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="treino-cs2-para-amigos.zip"');
+    res.setHeader('Content-Length', String(zipBuffer.length));
+    res.send(zipBuffer);
+  });
+
+  app.get('/api/treino/installer.bat', (_req, res) => {
+    const batContent = buildTreinoInstallerBat();
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', 'attachment; filename="instalar-treino.bat"');
+    res.send(batContent);
+  });
+
   app.get('/api/treino/cfg', (req, res) => {
     const cfgContent = buildTreinoCfg(req.query || {});
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -682,12 +709,12 @@ export function registerInfraRoutes(app, { io, rooms, lifecycle, discordBotManag
     const ps1Content = buildCs2CfgPowerShellInstaller({
       cfgContent,
       fileName: 'treino.cfg',
-      successHeadline: 'TUDO PRONTO! O PACK DE TREINO LXN (treino.cfg) FOI INSTALADO NO SEU CS2!',
+      successHeadline: 'TUDO PRONTO! O treino.cfg FOI INSTALADO NO SEU CS2!',
       hintLines: [
         'Abra um mapa no modo Treino do CS2, abra o console (apostrofo) e digite: exec treino',
-        'Mirage (12 spawns por fileira): 1-4 Frente | 5-8 Meio | 9, 0, Del, Enter Fundo/A!',
-        'Demais competitivos (Numpad 1-0): cache, anubis, inferno, dust2, ancient, nuke, overpass, vertigo ou train!',
-        'Refens (Numpad 1-5): office ou italy | Digite reset ao terminar!',
+        'Digite o nome do mapa: mirage (10) | dust2 (15) | anubis/overpass (11) | nuke/train (6)',
+        'cache, inferno, ancient, vertigo, office ou italy (5 spawns cada)',
+        'Use o Numpad para ir aos spawns e digite reset ao terminar!',
       ],
     });
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');

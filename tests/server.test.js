@@ -247,7 +247,26 @@ test('HTTP + Socket.IO server integration suite', async (t) => {
     }
   });
 
-  await t.test('GET /api/treino/* entrega treino.cfg, LEIA-ME.md e instalador PowerShell personalizados', async () => {
+  await t.test('GET /api/treino/* entrega treino-cs2-para-amigos.zip, instalar-treino.bat, treino.cfg, LEIA-ME.md e instalador PowerShell', async () => {
+    const zipRes = await fetch(`${baseUrl}/api/treino/zip?rethrow=alt&autoexecName=custom_exec`);
+    assert.equal(zipRes.status, 200);
+    assert.match(String(zipRes.headers.get('content-type') || ''), /application\/zip/);
+    assert.match(String(zipRes.headers.get('content-disposition') || ''), /treino-cs2-para-amigos\.zip/);
+    const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+    assert.equal(zipBuf.readUInt32LE(0), 0x04034b50); // Valid ZIP local file header
+    const zipAscii = zipBuf.toString('utf-8');
+    assert.ok(zipAscii.includes('treino.cfg'));
+    assert.ok(zipAscii.includes('instalar-treino.bat'));
+    assert.ok(zipAscii.includes('bind "alt" "sv_rethrow_last_grenade"'));
+    assert.ok(zipAscii.includes('exec custom_exec;'));
+
+    const batRes = await fetch(`${baseUrl}/api/treino/installer.bat`);
+    assert.equal(batRes.status, 200);
+    assert.match(String(batRes.headers.get('content-disposition') || ''), /instalar-treino\.bat/);
+    const batText = await batRes.text();
+    assert.match(batText, /treino-backup\.cfg/);
+    assert.match(batText, /exec treino/);
+
     const cfgRes = await fetch(`${baseUrl}/api/treino/cfg?rethrow=alt&autoexecName=custom_exec`);
     assert.equal(cfgRes.status, 200);
     const cfgText = await cfgRes.text();
@@ -258,6 +277,7 @@ test('HTTP + Socket.IO server integration suite', async (t) => {
     assert.equal(mdRes.status, 200);
     const mdText = await mdRes.text();
     assert.match(mdText, /Guia de Uso/);
+    assert.match(mdText, /instalar-treino\.bat/);
 
     const ps1Res = await fetch(`${baseUrl}/api/treino/installer.ps1?rethrow=alt`);
     assert.equal(ps1Res.status, 200);

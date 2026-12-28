@@ -27,6 +27,9 @@ import {
   Image as ImageIcon,
   RefreshCw,
   Zap,
+  Package,
+  FileCode,
+  ChevronDown,
 } from 'lucide-react';
 import { GRENADE_LINEUPS, GRENADE_TYPES, WORKSHOP_PRACTICE_MAPS } from '../data/grenades';
 import { getAdminAuthHeaders } from '../utils/adminAuth';
@@ -37,6 +40,7 @@ import {
   TREINO_MAPS,
   TREINO_SPAWN_DESCRIPTIONS,
   buildTreinoCfg,
+  buildTreinoInstallerBat,
   buildTreinoLeiaMeMd,
 } from '../../shared/treinoCfg';
 import { playClickSound } from '../utils/audio';
@@ -260,6 +264,7 @@ export default function GrenadePlaybookModal({
 
   const practiceCfgText = useMemo(() => buildTreinoCfg(treinoBinds), [treinoBinds]);
   const treinoLeiaMeText = useMemo(() => buildTreinoLeiaMeMd(treinoBinds), [treinoBinds]);
+  const treinoInstallerBatText = useMemo(() => buildTreinoInstallerBat(), []);
 
   const treinoQueryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -268,6 +273,16 @@ export default function GrenadePlaybookModal({
     });
     return params.toString();
   }, [treinoBinds]);
+
+  const treinoZipUrl = useMemo(
+    () => `/api/treino/zip${treinoQueryString ? `?${treinoQueryString}` : ''}`,
+    [treinoQueryString]
+  );
+
+  const selectedTreinoMap = useMemo(
+    () => TREINO_MAPS.find((m) => m.id === treinoMapId) || TREINO_MAPS[0],
+    [treinoMapId]
+  );
 
   const treinoPsCommand = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : DEFAULT_PUBLIC_URL;
@@ -402,8 +417,8 @@ export default function GrenadePlaybookModal({
                 : 'bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/60'
             }`}
           >
-            <Terminal size={14} />
-            <span>Pack Treino LXN (treino.cfg)</span>
+            <Package size={14} />
+            <span>Treino Fácil (instalar-treino.bat)</span>
           </button>
         </div>
 
@@ -831,82 +846,221 @@ export default function GrenadePlaybookModal({
           </div>
         )}
 
-        {/* Tab 3: Pack Treino Completo LXN (treino.cfg + Personalizador + Spawns TR) */}
+        {/* Tab 3: Pack Treino Fácil CS2 (.zip com instalar-treino.bat + treino.cfg + Passo a Passo) */}
         {activeTab === 'cfg' && (
           <div className="p-5 sm:p-6 overflow-y-auto space-y-5 max-h-[70vh] custom-scrollbar">
-            {/* Banner + Downloads */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-950 to-emerald-500/10 border border-amber-500/35 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            {/* Banner + Easy ZIP Download */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-slate-950 to-amber-500/10 border border-emerald-500/40 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <Terminal size={22} className="text-amber-400 shrink-0 mt-0.5" />
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 mt-0.5">
+                  <Package size={20} className="text-emerald-300" />
+                </div>
                 <div>
                   <h3 className="text-sm font-black text-white flex items-center gap-2 flex-wrap">
-                    <span>Pack Treino Completo LXN • Source 2</span>
+                    <span>Pack de Treino Fácil CS2 (com Instalador .bat)</span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      12 Mapas • Até 12 Spawns Numpad
+                      Instalação em 2 cliques
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Spawns TR reais • 28/12/2026
                     </span>
                   </h3>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    Salve o arquivo <code className="text-amber-300 font-mono">treino.cfg</code> na pasta{' '}
-                    <code className="text-slate-200 font-mono">Counter-Strike Global Offensive/game/csgo/cfg/</code>{' '}
-                    ou instale em 1 comando pelo PowerShell. Depois digite no console (<strong>'</strong>):{' '}
-                    <code className="text-emerald-300 font-mono">exec treino; {treinoMapId}</code>.
+                    Baixe o <strong className="text-emerald-300">treino-cs2-para-amigos.zip</strong>, extraia os 2 arquivos na mesma pasta e dê{' '}
+                    <strong className="text-white">2 cliques em <code className="text-amber-300 font-mono">instalar-treino.bat</code></strong>.
+                    Ele encontra sua pasta do CS2 automaticamente e faz backup se já existir um <code className="font-mono text-slate-200">treino.cfg</code>.
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={treinoZipUrl}
+                  download="treino-cs2-para-amigos.zip"
+                  onClick={() => {
+                    if (soundEnabled) playClickSound();
+                  }}
+                  className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-lg shadow-emerald-500/25"
+                >
+                  <Download size={14} />
+                  <span>Baixar Pacote Fácil (.zip)</span>
+                </a>
                 <button
                   type="button"
                   onClick={() => triggerDownloadTextFile(practiceCfgText, 'treino.cfg')}
-                  className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-lg shadow-amber-500/20"
+                  className="px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Download size={14} />
-                  <span>Baixar treino.cfg</span>
+                  <Download size={13} />
+                  <span>Só treino.cfg</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerDownloadTextFile(treinoInstallerBatText, 'instalar-treino.bat', 'application/octet-stream')}
+                  className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <FileCode size={13} className="text-emerald-400" />
+                  <span>Só .bat</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => triggerDownloadTextFile(treinoLeiaMeText, 'LEIA-ME.md', 'text/markdown;charset=utf-8')}
                   className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <BookOpen size={14} className="text-sky-400" />
-                  <span>Baixar LEIA-ME</span>
+                  <BookOpen size={13} className="text-sky-400" />
+                  <span>LEIA-ME</span>
                 </button>
               </div>
             </div>
 
-            {/* 1-Click PowerShell Auto-Installer */}
-            <div className="p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-2">
+            {/* Step-by-Step Guide */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-3.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                  <Sparkles size={14} />
-                  <span>Instalação Automática 1-Clique no Windows (PowerShell detecta sua Steam)</span>
-                </span>
+                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                  <BookOpen size={14} />
+                  <span>Passo a Passo — Como Instalar e Usar no CS2</span>
+                </h4>
                 <button
                   type="button"
-                  onClick={() => handleCopyCommand(treinoPsCommand, 'treino-ps1')}
-                  className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  onClick={() => handleCopyCommand(`exec treino; ${treinoMapId}`, 'treino-step-cmd')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  {copiedId === 'treino-ps1' ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{copiedId === 'treino-ps1' ? 'Comando Copiado!' : 'Copiar Instalador PowerShell'}</span>
+                  {copiedId === 'treino-step-cmd' ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copiedId === 'treino-step-cmd' ? 'Copiado!' : `exec treino; ${treinoMapId}`}</span>
                 </button>
               </div>
-              <code className="block font-mono text-[11px] text-slate-300 bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-800 overflow-x-auto whitespace-nowrap">
-                {treinoPsCommand}
-              </code>
+
+              <ol className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                {[
+                  {
+                    step: '1',
+                    title: 'Baixe e extraia o .zip',
+                    desc: (
+                      <>
+                        Clique em <strong className="text-emerald-300">Baixar Pacote Fácil (.zip)</strong> e extraia{' '}
+                        <code className="font-mono text-slate-200">treino.cfg</code> e{' '}
+                        <code className="font-mono text-slate-200">instalar-treino.bat</code> juntos na mesma pasta.
+                      </>
+                    ),
+                  },
+                  {
+                    step: '2',
+                    title: 'Execute o instalador',
+                    desc: (
+                      <>
+                        Dê <strong className="text-white">2 cliques em <code className="font-mono text-amber-300">instalar-treino.bat</code></strong>.
+                        Ele acha o CS2 em <code className="font-mono">C:\ D:\ E:\ F:\</code> e cria{' '}
+                        <code className="font-mono text-slate-200">treino-backup.cfg</code> se já houver um antigo.
+                      </>
+                    ),
+                  },
+                  {
+                    step: '3',
+                    title: 'Entre no modo Treino',
+                    desc: (
+                      <>
+                        Abra o CS2, entre em um mapa <strong className="text-white">sozinho ou com bots</strong> e abra o console
+                        (tecla <code className="font-mono text-amber-300">'</code> ou <code className="font-mono text-amber-300">~</code>).
+                      </>
+                    ),
+                  },
+                  {
+                    step: '4',
+                    title: 'Ative a cfg e o mapa',
+                    desc: (
+                      <>
+                        Digite <code className="font-mono text-emerald-300">exec treino</code> e depois o nome do mapa (ex.:{' '}
+                        <code className="font-mono text-amber-300">{treinoMapId}</code>) — ou tudo junto:{' '}
+                        <code className="font-mono text-emerald-300">exec treino; {treinoMapId}</code>.
+                      </>
+                    ),
+                  },
+                  {
+                    step: '5',
+                    title: 'Use o Numpad e atalhos',
+                    desc: (
+                      <>
+                        Use o <strong className="text-white">teclado numérico</strong> para ir aos spawns TR,{' '}
+                        <code className="font-mono text-amber-300">{treinoBinds.rethrow.toUpperCase()}</code> repetir granada,{' '}
+                        <code className="font-mono text-amber-300">{treinoBinds.noclip.toUpperCase()}</code> voar e{' '}
+                        <code className="font-mono text-amber-300">{treinoBinds.giveKit.toUpperCase()}</code> pegar kit AWP + granadas.
+                      </>
+                    ),
+                  },
+                  {
+                    step: '6',
+                    title: 'Resetar depois do treino',
+                    desc: (
+                      <>
+                        Ao terminar, digite <code className="font-mono text-emerald-300 font-bold">reset</code> no console
+                        para limpar todas as teclas do Numpad e recarregar{' '}
+                        <code className="font-mono text-amber-300">{treinoBinds.autoexecName || 'autoexec'}.cfg</code>.
+                      </>
+                    ),
+                  },
+                ].map((item) => (
+                  <li
+                    key={item.step}
+                    className="p-3 rounded-xl bg-slate-900/90 border border-slate-800/90 flex items-start gap-2.5"
+                  >
+                    <span className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-xs flex items-center justify-center shrink-0">
+                      {item.step}
+                    </span>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-bold text-white leading-snug">{item.title}</div>
+                      <div className="text-[11px] text-slate-300 leading-relaxed">{item.desc}</div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-slate-300 pt-1">
+                <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <strong className="text-amber-300">Se o .bat não achar a Steam:</strong> na Steam, botão direito no CS2 →{' '}
+                  <strong>Gerenciar → Explorar arquivos locais</strong> → abra <code className="font-mono text-slate-200">game\csgo\cfg</code> e cole o{' '}
+                  <code className="font-mono text-slate-200">treino.cfg</code> lá. Se der erro de permissão, clique com o botão direito no{' '}
+                  <code className="font-mono text-slate-200">.bat</code> e escolha <strong>Executar como administrador</strong>.
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                  <strong className="text-sky-300">Console não abre?</strong> No CS2 vá em{' '}
+                  <strong>Configurações → Jogo → Ativar Console de Desenvolvedor</strong> e selecione <strong>Sim</strong>. Depois aperte{' '}
+                  <code className="font-mono text-amber-300">'</code> (apóstrofo) ou <code className="font-mono text-amber-300">~</code>.
+                </div>
+              </div>
+
+              {/* Optional collapsed PowerShell alternative for advanced users */}
+              <details className="group pt-1">
+                <summary className="list-none flex items-center gap-1.5 text-[11px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer select-none">
+                  <ChevronDown size={13} className="transition-transform group-open:rotate-180" />
+                  <Terminal size={12} />
+                  <span>Alternativa avançada: instalar em 1 comando via PowerShell</span>
+                </summary>
+                <div className="mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] text-slate-300">Cole no PowerShell do Windows (detecta sua Steam automaticamente):</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCommand(treinoPsCommand, 'treino-ps1')}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      {copiedId === 'treino-ps1' ? <Check size={12} /> : <Copy size={12} />}
+                      <span>{copiedId === 'treino-ps1' ? 'Comando Copiado!' : 'Copiar PowerShell'}</span>
+                    </button>
+                  </div>
+                  <code className="block font-mono text-[11px] text-slate-300 bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 overflow-x-auto whitespace-nowrap">
+                    {treinoPsCommand}
+                  </code>
+                </div>
+              </details>
             </div>
 
-            {/* Map Selector + Numpad 1-5 Spawns */}
+            {/* Map Selector + Real TR Spawns */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
                     <MapPin size={14} className="text-amber-400" />
                     <span>
-                      {(() => {
-                        const cnt = TREINO_MAPS.find((m) => m.id === treinoMapId)?.spawns.length || 10;
-                        if (cnt >= 12) return 'Spawns TR Mirage (Numpad 1–0, Del, Enter)';
-                        return `Spawns TR por Mapa (Numpad ${cnt >= 10 ? '1–0' : '1–5'})`;
-                      })()}
+                      {selectedTreinoMap.name} • {selectedTreinoMap.spawns.length} spawns TR (Numpad {selectedTreinoMap.keyRange})
                     </span>
                   </h4>
                   <button
@@ -936,27 +1090,44 @@ export default function GrenadePlaybookModal({
                     >
                       <span>{m.emoji}</span>
                       <span>{m.name}</span>
+                      <span
+                        className={`text-[10px] font-mono px-1 py-0.2 rounded ${
+                          treinoMapId === m.id ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {m.spawns.length}{m.unverifiedCoords ? '*' : ''}
+                      </span>
                     </button>
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
-                  {TREINO_SPAWN_DESCRIPTIONS.slice(
-                    0,
-                    TREINO_MAPS.find((m) => m.id === treinoMapId)?.spawns.length || 10
-                  ).map((sp) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
+                  {TREINO_SPAWN_DESCRIPTIONS.slice(0, selectedTreinoMap.spawns.length).map((sp) => (
                     <div
                       key={sp.slot}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800/90 text-xs"
+                      className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800/90 text-[11px]"
                     >
                       <span className="font-mono font-bold text-amber-300 shrink-0">{sp.label}</span>
-                      <span className="text-slate-300 truncate">{treinoMapId === 'mirage' ? sp.mirageRole : sp.role}</span>
+                      <span className="text-slate-300 truncate">{sp.role}</span>
                     </div>
                   ))}
                 </div>
 
-                <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300">
-                  Depois do treino, digite <code className="text-emerald-300 font-mono font-bold">reset</code> no console para limpar <code className="font-mono">KP_1–KP_0, Del, Enter</code> e recarregar <code className="text-amber-300 font-mono">{treinoBinds.autoexecName || 'autoexec'}.cfg</code>.
+                <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300 space-y-1">
+                  {selectedTreinoMap.unverifiedCoords ? (
+                    <div className="text-amber-300">
+                      * Sem fonte pública de coordenadas — mantidos os 5 spawns do arquivo original.
+                    </div>
+                  ) : (
+                    <div>
+                      Spawns competitivos conferidos em <strong className="text-slate-200">28/12/2026</strong> (NadesDB + guias Steam). O ângulo de mira aponta na direção geral do mapa.
+                    </div>
+                  )}
+                  <div>
+                    Ao terminar, digite <code className="text-emerald-300 font-mono font-bold">reset</code> para limpar{' '}
+                    <code className="font-mono">KP_1–KP_0, Del, Enter, +, -, *</code> e recarregar{' '}
+                    <code className="text-amber-300 font-mono">{treinoBinds.autoexecName || 'autoexec'}.cfg</code>.
+                  </div>
                 </div>
               </div>
 
@@ -965,7 +1136,7 @@ export default function GrenadePlaybookModal({
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
                     <Wrench size={14} className="text-sky-400" />
-                    <span>Personalizar Teclas antes de Baixar</span>
+                    <span>Atalhos & Personalização (atualiza o .zip)</span>
                   </h4>
                   <button
                     type="button"
@@ -975,7 +1146,7 @@ export default function GrenadePlaybookModal({
                     }}
                     className="text-[11px] font-bold text-sky-300 hover:text-sky-200 cursor-pointer"
                   >
-                    Restaurar Padrão LXN
+                    Restaurar Padrão
                   </button>
                 </div>
 
@@ -1000,7 +1171,7 @@ export default function GrenadePlaybookModal({
                   ))}
                   <label
                     className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs sm:col-span-2"
-                    title="Nome do arquivo .cfg recarregado ao digitar reset no console"
+                    title="Nome do arquivo .cfg recarregado ao digitar reset no console (ex: autoexec ou autoexec_LXN)"
                   >
                     <span className="text-slate-300">Autoexec para comando reset</span>
                     <input
@@ -1015,6 +1186,10 @@ export default function GrenadePlaybookModal({
                     />
                   </label>
                 </div>
+
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Se o seu arquivo de configuração tiver outro nome (ex.: <code className="font-mono text-slate-300">autoexec_LXN</code>), troque acima antes de baixar o <code className="font-mono text-emerald-300">.zip</code> ou o <code className="font-mono text-amber-300">treino.cfg</code>.
+                </p>
               </div>
             </div>
 
@@ -1051,7 +1226,7 @@ export default function GrenadePlaybookModal({
 
               <div className="flex flex-wrap gap-2">
                 {[
-                  { id: 'enable_practice', label: '🎯 Ativar Modo Treino LXN', cls: 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/40 text-emerald-300' },
+                  { id: 'enable_practice', label: '🎯 Ativar Modo Treino', cls: 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/40 text-emerald-300' },
                   { id: 'change_map', label: `🗺️ Trocar p/ ${treinoMapId.toUpperCase()}`, cls: 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-500/40 text-sky-300' },
                   { id: 'clear_grenades', label: '💨 Limpar Smokes/Granadas', cls: 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200' },
                   { id: 'restart_round', label: '🔄 Reiniciar Round', cls: 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200' },
@@ -1112,7 +1287,7 @@ export default function GrenadePlaybookModal({
                 ? `${filteredLineups.length} lineups prontas para uso no seu Mix.`
                 : activeTab === 'workshop'
                 ? 'Mapas oficiais aprovados pela comunidade do CS2.'
-                : `Atalhos LXN ativos: ${treinoBinds.rethrow.toUpperCase()} repetir granada • ${treinoBinds.noclip.toUpperCase()} voar • Numpad 1–0/Del/Enter spawns TR • reset para sair.`}
+                : `Atalhos ativos: ${treinoBinds.rethrow.toUpperCase()} repetir granada • ${treinoBinds.noclip.toUpperCase()} voar • Numpad 1–0/Del/Enter/+ - * spawns TR • reset para sair.`}
             </span>
           </div>
           <button

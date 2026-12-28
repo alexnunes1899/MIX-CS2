@@ -1,5 +1,6 @@
 /**
- * CS2 Mix Hub • Gerador Oficial do Pacote de Treino Completo LXN (Coordenadas Exatas CS2 - 12 Mapas / Até 12 Spawns)
+ * CS2 Mix Hub • Gerador Oficial do Pacote de Treino Fácil CS2 (instalar-treino.bat + treino.cfg)
+ * Spawns competitivos TR conferidos em 28/12/2026 (NadesDB + guias Steam).
  * Compartilhado entre Bot do Discord, Endpoints HTTP e Interface Web.
  */
 
@@ -24,7 +25,7 @@ export const TREINO_BIND_META = Object.freeze([
   { key: 'xray', label: 'Raio-X de Modelos', cmd: 'toggle r_drawothermodels 2 1', hint: 'Alterna visualização de modelos através das paredes' },
 ]);
 
-const SPAWN_NUMPAD_KEYS = [
+export const SPAWN_NUMPAD_KEYS = Object.freeze([
   'KP_1',
   'KP_2',
   'KP_3',
@@ -37,21 +38,27 @@ const SPAWN_NUMPAD_KEYS = [
   'KP_0',
   'KP_DEL',
   'KP_ENTER',
-];
+  'KP_PLUS',
+  'KP_MINUS',
+  'KP_MULTIPLY',
+]);
 
 export const TREINO_SPAWN_DESCRIPTIONS = Object.freeze([
-  { slot: 1, kp: 'KP_1', label: 'Numpad 1', role: 'Spawn 1', mirageRole: 'Frente #1 (Canto direito / B)', competitiveOnly: false },
-  { slot: 2, kp: 'KP_2', label: 'Numpad 2', role: 'Spawn 2', mirageRole: 'Frente #2 (Parede frente)', competitiveOnly: false },
-  { slot: 3, kp: 'KP_3', label: 'Numpad 3', role: 'Spawn 3', mirageRole: 'Frente #3 (Parede frente)', competitiveOnly: false },
-  { slot: 4, kp: 'KP_4', label: 'Numpad 4', role: 'Spawn 4', mirageRole: 'Frente #4 (Porta de madeira / A)', competitiveOnly: false },
-  { slot: 5, kp: 'KP_5', label: 'Numpad 5', role: 'Spawn 5', mirageRole: 'Meio #5 (Fileira do meio / B)', competitiveOnly: false },
-  { slot: 6, kp: 'KP_6', label: 'Numpad 6', role: 'Spawn 6 (Competitivos)', mirageRole: 'Meio #6 (Centro da base)', competitiveOnly: true },
-  { slot: 7, kp: 'KP_7', label: 'Numpad 7', role: 'Spawn 7 (Competitivos)', mirageRole: 'Meio #7 (Centro-esquerda)', competitiveOnly: true },
-  { slot: 8, kp: 'KP_8', label: 'Numpad 8', role: 'Spawn 8 (Competitivos)', mirageRole: 'Meio #8 (Alinhado saída Bomb A)', competitiveOnly: true },
-  { slot: 9, kp: 'KP_9', label: 'Numpad 9', role: 'Spawn 9 (Competitivos)', mirageRole: 'Fundo #9 (Fundo direita / B)', competitiveOnly: true },
-  { slot: 10, kp: 'KP_0', label: 'Numpad 0', role: 'Spawn 10 (Competitivos)', mirageRole: 'Fundo #10 (Fundo meio)', competitiveOnly: true },
-  { slot: 11, kp: 'KP_DEL', label: 'Numpad Del', role: 'Spawn 11 (Mirage Fundo/A)', mirageRole: 'Fundo #11 (Lado Bomb A)', competitiveOnly: true },
-  { slot: 12, kp: 'KP_ENTER', label: 'Numpad Enter', role: 'Spawn 12 (Mirage Entrada A)', mirageRole: 'Fundo #12 (Mais próximo do Bomb A)', competitiveOnly: true },
+  { slot: 1, kp: 'KP_1', label: 'Numpad 1', role: 'Spawn TR 1' },
+  { slot: 2, kp: 'KP_2', label: 'Numpad 2', role: 'Spawn TR 2' },
+  { slot: 3, kp: 'KP_3', label: 'Numpad 3', role: 'Spawn TR 3' },
+  { slot: 4, kp: 'KP_4', label: 'Numpad 4', role: 'Spawn TR 4' },
+  { slot: 5, kp: 'KP_5', label: 'Numpad 5', role: 'Spawn TR 5' },
+  { slot: 6, kp: 'KP_6', label: 'Numpad 6', role: 'Spawn TR 6' },
+  { slot: 7, kp: 'KP_7', label: 'Numpad 7', role: 'Spawn TR 7' },
+  { slot: 8, kp: 'KP_8', label: 'Numpad 8', role: 'Spawn TR 8' },
+  { slot: 9, kp: 'KP_9', label: 'Numpad 9', role: 'Spawn TR 9' },
+  { slot: 10, kp: 'KP_0', label: 'Numpad 0', role: 'Spawn TR 10' },
+  { slot: 11, kp: 'KP_DEL', label: 'Numpad Del', role: 'Spawn TR 11' },
+  { slot: 12, kp: 'KP_ENTER', label: 'Numpad Enter', role: 'Spawn TR 12' },
+  { slot: 13, kp: 'KP_PLUS', label: 'Numpad +', role: 'Spawn TR 13' },
+  { slot: 14, kp: 'KP_MINUS', label: 'Numpad -', role: 'Spawn TR 14' },
+  { slot: 15, kp: 'KP_MULTIPLY', label: 'Numpad *', role: 'Spawn TR 15' },
 ]);
 
 export const TREINO_MAPS = Object.freeze([
@@ -60,39 +67,36 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Mirage',
     emoji: '🏜️',
     aliases: ['de_mirage', 'mirage', 'mrg'],
-    customHeader: 'Todos os spawns organizados por fileira: 1-4 Frente | 5-8 Meio | 9, 0, Del Fundo/Lado A',
-    customEcho: '[SPAWNS MIRAGE CS2 TR CARREGADOS: 1-4 FRENTE | 5-8 MEIO | 9, 0, DEL, ENTER FUNDO/A]',
+    keyRange: '1–0',
+    customHeader: '10 spawns competitivos reais - Numpad 1-0',
+    customEcho: '[SPAWNS MIRAGE TR REAIS 1-10 CARREGADOS NO NUMPAD 1-0]',
     spawns: [
       'setpos 1136.00 32.00 -164.80; setang 0.00 -175.00 0.00',
-      'setpos 1136.00 -64.00 -164.50; setang 0.00 -170.00 0.00',
-      'setpos 1136.00 -160.00 -164.00; setang 0.00 -170.00 0.00',
-      'setpos 1136.00 -256.00 -164.00; setang 0.00 -165.00 0.00',
-      'setpos 1216.00 -16.00 -164.00; setang 0.00 -175.00 0.00',
-      'setpos 1216.00 -115.00 -164.00; setang 0.00 -170.00 0.00',
-      'setpos 1216.00 -211.00 -164.00; setang 0.00 -165.00 0.00',
-      'setpos 1216.00 -307.00 -164.00; setang 0.00 -160.00 0.00',
       'setpos 1296.00 32.00 -168.00; setang 0.00 -175.00 0.00',
-      'setpos 1296.00 -160.00 -164.00; setang 0.00 -170.00 0.00',
-      'setpos 1296.00 -256.00 -164.00; setang 0.00 -165.00 0.00',
-      'setpos 1296.00 -352.00 -164.00; setang 0.00 -155.00 0.00',
+      'setpos 1136.00 -64.00 -164.50; setang 0.00 -170.00 0.00',
+      'setpos 1216.00 -115.00 -164.00; setang 0.00 -170.00 0.00',
+      'setpos 1216.00 -16.00 -164.00; setang 0.00 -175.00 0.00',
+      'setpos 1136.00 -256.00 -164.80; setang 0.00 -165.00 0.00',
+      'setpos 1136.00 -160.00 -164.40; setang 0.00 -170.00 0.00',
+      'setpos 1216.00 -211.00 -164.00; setang 0.00 -165.00 0.00',
+      'setpos 1216.00 -307.00 -164.80; setang 0.00 -160.00 0.00',
+      'setpos 1296.00 -352.00 -168.00; setang 0.00 -155.00 0.00',
     ],
   },
   {
     id: 'cache',
-    name: 'Cache (Remake CS2)',
+    name: 'Cache',
     emoji: '☢️',
     aliases: ['de_cache', 'cache', 'cac'],
+    keyRange: '1–5',
+    customHeader: '5 spawns competitivos reais - Numpad 1-5',
+    customEcho: '[SPAWNS CACHE TR REAIS 1-5 CARREGADOS NO NUMPAD 1-5]',
     spawns: [
       'setpos 3019.30 225.40 1616.00; setang 0.00 -176.30 0.00',
       'setpos 3077.80 135.90 1616.00; setang 0.00 -177.70 0.00',
       'setpos 2916.80 69.40 1608.00; setang 0.00 -178.70 0.00',
       'setpos 3041.80 -21.10 1608.00; setang 0.00 180.00 0.00',
       'setpos 3094.30 -152.60 1608.00; setang 0.00 177.00 0.00',
-      'setpos 2960.00 156.00 1616.00; setang 0.00 -176.00 0.00',
-      'setpos 2980.00 40.00 1612.00; setang 0.00 -178.00 0.00',
-      'setpos 2944.00 -88.00 1612.00; setang 0.00 179.00 0.00',
-      'setpos 3120.00 48.00 1616.00; setang 0.00 -178.00 0.00',
-      'setpos 3128.00 -76.00 1612.00; setang 0.00 178.00 0.00',
     ],
   },
   {
@@ -100,17 +104,21 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Anubis',
     emoji: '🐍',
     aliases: ['de_anubis', 'anubis', 'anb'],
+    keyRange: '1–0 + Del',
+    customHeader: '11 spawns competitivos reais - Numpad 1-0 + Del',
+    customEcho: '[SPAWNS ANUBIS TR REAIS 1-11 CARREGADOS NO NUMPAD 1-0 + DEL]',
     spawns: [
       'setpos -384.00 -1552.00 -12.00; setang 0.00 90.00 0.00',
       'setpos -328.00 -1528.00 -12.00; setang 0.00 85.00 0.00',
       'setpos -234.00 -1503.10 -12.00; setang 0.00 80.00 0.00',
       'setpos -154.00 -1503.10 -12.00; setang 0.00 80.00 0.00',
       'setpos -416.00 -1608.00 2.00; setang 0.00 95.00 0.00',
-      'setpos -480.00 -1552.00 -12.00; setang 0.00 95.00 0.00',
-      'setpos -320.00 -1608.00 2.00; setang 0.00 90.00 0.00',
-      'setpos -234.00 -1584.00 -4.00; setang 0.00 85.00 0.00',
-      'setpos -464.00 -1496.00 -12.00; setang 0.00 95.00 0.00',
-      'setpos -154.00 -1576.00 -6.00; setang 0.00 80.00 0.00',
+      'setpos -304.00 -1608.00 -12.00; setang 0.00 90.00 0.00',
+      'setpos -264.00 -1560.00 -12.00; setang 0.00 85.00 0.00',
+      'setpos -192.00 -1608.00 -12.00; setang 0.00 85.00 0.00',
+      'setpos -144.00 -1568.00 -12.00; setang 0.00 80.00 0.00',
+      'setpos -128.00 -1632.00 -1.00; setang 0.00 80.00 0.00',
+      'setpos -416.00 -1696.00 2.00; setang 0.00 95.00 0.00',
     ],
   },
   {
@@ -118,17 +126,15 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Inferno',
     emoji: '🔥',
     aliases: ['de_inferno', 'inferno', 'inf'],
+    keyRange: '1–5',
+    customHeader: '5 spawns competitivos reais - Numpad 1-5',
+    customEcho: '[SPAWNS INFERNO TR REAIS 1-5 CARREGADOS NO NUMPAD 1-5]',
     spawns: [
       'setpos -1586.50 440.80 -64.00; setang 0.00 20.00 0.00',
       'setpos -1520.10 430.90 -64.00; setang 0.00 15.00 0.00',
       'setpos -1675.60 351.70 -64.00; setang 0.00 15.00 0.00',
       'setpos -1657.20 419.60 -64.00; setang 0.00 20.00 0.00',
       'setpos -1662.20 288.80 -64.00; setang 0.00 10.00 0.00',
-      'setpos -1591.20 361.90 -64.00; setang 0.00 15.00 0.00',
-      'setpos -1524.00 355.00 -64.00; setang 0.00 15.00 0.00',
-      'setpos -1462.00 398.00 -64.00; setang 0.00 20.00 0.00',
-      'setpos -1585.00 292.00 -64.00; setang 0.00 10.00 0.00',
-      'setpos -1728.00 384.00 -64.00; setang 0.00 15.00 0.00',
     ],
   },
   {
@@ -136,17 +142,25 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Dust 2',
     emoji: '☀️',
     aliases: ['de_dust2', 'dust2', 'dust 2', 'd2'],
+    keyRange: '1–0, Del, Enter, + - *',
+    customHeader: '15 spawns reais - Numpad 1-0, Del, Enter, +, -, *',
+    customEcho: '[SPAWNS DUST2 TR REAIS 1-15 CARREGADOS: NUMPAD 1-0 DEL ENTER + - *]',
     spawns: [
       'setpos -857.50 -738.40 122.10; setang 0.00 90.00 0.00',
       'setpos -1181.00 -754.00 120.20; setang 0.00 95.00 0.00',
+      'setpos -1141.00 -808.00 116.70; setang 0.00 95.00 0.00',
+      'setpos -1076.00 -843.00 116.80; setang 0.00 95.00 0.00',
       'setpos -1015.00 -808.00 116.10; setang 0.00 90.00 0.00',
+      'setpos -980.00 -754.00 120.20; setang 0.00 90.00 0.00',
+      'setpos -822.40 -795.60 117.30; setang 0.00 90.00 0.00',
+      'setpos -760.70 -836.20 117.10; setang 0.00 90.00 0.00',
       'setpos -696.80 -806.60 116.70; setang 0.00 85.00 0.00',
+      'setpos -657.30 -755.90 119.90; setang 0.00 85.00 0.00',
+      'setpos -533.00 -754.00 113.80; setang 0.00 85.00 0.00',
+      'setpos -493.00 -808.00 108.60; setang 0.00 85.00 0.00',
+      'setpos -428.00 -843.00 95.30; setang 0.00 85.00 0.00',
+      'setpos -367.00 -808.00 83.70; setang 0.00 85.00 0.00',
       'setpos -332.00 -754.00 78.90; setang 0.00 85.00 0.00',
-      'setpos -512.00 -752.00 104.50; setang 0.00 85.00 0.00',
-      'setpos -940.00 -744.00 121.50; setang 0.00 90.00 0.00',
-      'setpos -1104.00 -812.00 117.80; setang 0.00 95.00 0.00',
-      'setpos -776.00 -748.00 121.00; setang 0.00 90.00 0.00',
-      'setpos -608.00 -748.00 115.20; setang 0.00 85.00 0.00',
     ],
   },
   {
@@ -154,17 +168,15 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Ancient',
     emoji: '🗿',
     aliases: ['de_ancient', 'ancient', 'anc'],
+    keyRange: '1–5',
+    customHeader: '5 spawns competitivos reais - Numpad 1-5',
+    customEcho: '[SPAWNS ANCIENT TR REAIS 1-5 CARREGADOS NO NUMPAD 1-5]',
     spawns: [
       'setpos -520.00 -2224.00 -163.30; setang 0.00 90.00 0.00',
       'setpos -392.00 -2224.00 -163.30; setang 0.00 90.00 0.00',
       'setpos -584.00 -2288.00 -162.40; setang 0.00 95.00 0.00',
       'setpos -456.00 -2288.00 -163.30; setang 0.00 90.00 0.00',
       'setpos -328.00 -2288.00 -163.30; setang 0.00 85.00 0.00',
-      'setpos -264.00 -2224.00 -163.30; setang 0.00 85.00 0.00',
-      'setpos -648.00 -2224.00 -162.40; setang 0.00 95.00 0.00',
-      'setpos -520.00 -2352.00 -163.30; setang 0.00 90.00 0.00',
-      'setpos -392.00 -2352.00 -163.30; setang 0.00 90.00 0.00',
-      'setpos -264.00 -2352.00 -163.30; setang 0.00 85.00 0.00',
     ],
   },
   {
@@ -172,17 +184,16 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Nuke',
     emoji: '⚡',
     aliases: ['de_nuke', 'nuke', 'nuk'],
+    keyRange: '1–6',
+    customHeader: '6 spawns competitivos reais - Numpad 1-6',
+    customEcho: '[SPAWNS NUKE TR REAIS 1-6 CARREGADOS NO NUMPAD 1-6]',
     spawns: [
       'setpos -1947.00 -965.10 -416.00; setang 0.00 15.00 0.00',
       'setpos -1808.00 -1025.00 -416.00; setang 0.00 15.00 0.00',
       'setpos -1947.00 -1102.10 -416.00; setang 0.00 15.00 0.00',
       'setpos -1874.00 -1076.00 -416.00; setang 0.00 15.00 0.00',
       'setpos -1832.00 -1160.00 -416.00; setang 0.00 15.00 0.00',
-      'setpos -1876.00 -988.00 -416.00; setang 0.00 15.00 0.00',
-      'setpos -1752.00 -1068.00 -416.00; setang 0.00 15.00 0.00',
-      'setpos -1760.00 -964.00 -416.00; setang 0.00 15.00 0.00',
-      'setpos -1912.00 -1168.00 -416.00; setang 0.00 15.00 0.00',
-      'setpos -1752.00 -1148.00 -416.00; setang 0.00 15.00 0.00',
+      'setpos -1808.00 -1089.00 -416.00; setang 0.00 15.00 0.00',
     ],
   },
   {
@@ -190,17 +201,21 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Overpass',
     emoji: '🌉',
     aliases: ['de_overpass', 'overpass', 'ovp'],
+    keyRange: '1–0 + Del',
+    customHeader: '11 spawns competitivos reais - Numpad 1-0 + Del',
+    customEcho: '[SPAWNS OVERPASS TR REAIS 1-11 CARREGADOS NO NUMPAD 1-0 + DEL]',
     spawns: [
       'setpos -1510.40 -3053.90 281.10; setang 0.00 75.00 0.00',
       'setpos -1499.00 -3126.00 276.90; setang 0.00 75.00 0.00',
+      'setpos -1463.00 -3190.00 280.10; setang 0.00 75.00 0.00',
+      'setpos -1448.00 -3076.00 265.20; setang 0.00 75.00 0.00',
       'setpos -1422.40 -3129.70 268.40; setang 0.00 75.00 0.00',
+      'setpos -1395.00 -3190.00 272.20; setang 0.00 75.00 0.00',
       'setpos -1363.00 -3122.00 260.60; setang 0.00 75.00 0.00',
+      'setpos -1331.00 -3190.00 264.80; setang 0.00 75.00 0.00',
+      'setpos -1391.00 -3262.00 280.10; setang 0.00 75.00 0.00',
+      'setpos -1327.00 -3262.00 272.70; setang 0.00 75.00 0.00',
       'setpos -1271.00 -3262.00 266.20; setang 0.00 75.00 0.00',
-      'setpos -1440.00 -3056.00 272.00; setang 0.00 75.00 0.00',
-      'setpos -1368.00 -3056.00 263.50; setang 0.00 75.00 0.00',
-      'setpos -1488.00 -3204.00 282.00; setang 0.00 75.00 0.00',
-      'setpos -1408.00 -3208.00 273.50; setang 0.00 75.00 0.00',
-      'setpos -1336.00 -3208.00 265.00; setang 0.00 75.00 0.00',
     ],
   },
   {
@@ -208,35 +223,33 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Vertigo',
     emoji: '🏗️',
     aliases: ['de_vertigo', 'vertigo', 'vrg'],
+    keyRange: '1–5',
+    customHeader: '5 spawns competitivos reais - Numpad 1-5',
+    customEcho: '[SPAWNS VERTIGO TR REAIS 1-5 CARREGADOS NO NUMPAD 1-5]',
     spawns: [
       'setpos -1468.80 -1194.40 11488.00; setang 0.00 55.00 0.00',
       'setpos -1411.30 -1130.30 11488.00; setang 0.00 60.00 0.00',
       'setpos -1439.80 -1322.00 11488.00; setang 0.00 55.00 0.00',
       'setpos -1439.60 -1251.70 11488.00; setang 0.00 60.00 0.00',
       'setpos -1502.60 -1360.80 11488.00; setang 0.00 55.00 0.00',
-      'setpos -1356.00 -1188.00 11488.00; setang 0.00 60.00 0.00',
-      'setpos -1376.00 -1288.00 11488.00; setang 0.00 55.00 0.00',
-      'setpos -1524.00 -1264.00 11488.00; setang 0.00 55.00 0.00',
-      'setpos -1324.00 -1248.00 11488.00; setang 0.00 60.00 0.00',
-      'setpos -1424.00 -1388.00 11488.00; setang 0.00 55.00 0.00',
     ],
   },
   {
     id: 'train',
-    name: 'Train (Remake CS2)',
+    name: 'Train',
     emoji: '🚂',
     aliases: ['de_train', 'train', 'trn'],
+    keyRange: '1–6',
+    customHeader: '6 spawns competitivos reais - Numpad 1-6',
+    extraComment: '// Coordenadas documentadas com Z de olhos -108.13; Z de chao -172.13 derivado.',
+    customEcho: '[SPAWNS TRAIN TR REAIS 1-6 CARREGADOS NO NUMPAD 1-6]',
     spawns: [
-      'setpos -1568.00 1376.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1568.00 1472.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1648.00 1312.00 -200.00; setang 0.00 -10.00 0.00',
-      'setpos -1648.00 1424.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1728.00 1360.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1728.00 1472.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1632.00 1232.00 -200.00; setang 0.00 -20.00 0.00',
-      'setpos -1712.00 1248.00 -200.00; setang 0.00 -20.00 0.00',
-      'setpos -1808.00 1312.00 -200.00; setang 0.00 -15.00 0.00',
-      'setpos -1808.00 1424.00 -200.00; setang 0.00 -15.00 0.00',
+      'setpos -1955.00 1326.00 -172.13; setang 0.00 -15.00 0.00',
+      'setpos -2033.00 1362.20 -172.13; setang 0.00 -15.00 0.00',
+      'setpos -1925.00 1394.00 -172.13; setang 0.00 -10.00 0.00',
+      'setpos -2000.00 1434.20 -172.13; setang 0.00 -15.00 0.00',
+      'setpos -1850.00 1256.00 -172.13; setang 0.00 -20.00 0.00',
+      'setpos -1916.00 1456.20 -172.13; setang 0.00 -15.00 0.00',
     ],
   },
   {
@@ -244,6 +257,10 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Office',
     emoji: '🏢',
     aliases: ['cs_office', 'office', 'ofc'],
+    keyRange: '1–5',
+    unverifiedCoords: true,
+    customHeader: '5 spawns - SEM FONTE publica de coordenadas, mantidos do original',
+    customEcho: '[SPAWNS OFFICE 1-5 CARREGADOS - COORDENADAS SEM FONTE PUBLICA]',
     spawns: [
       'setpos 1216.00 768.00 -159.97; setang 0.00 180.00 0.00',
       'setpos 1216.00 896.00 -159.97; setang 0.00 -170.00 0.00',
@@ -257,6 +274,10 @@ export const TREINO_MAPS = Object.freeze([
     name: 'Italy',
     emoji: '🏘️',
     aliases: ['cs_italy', 'italy', 'itl'],
+    keyRange: '1–5',
+    unverifiedCoords: true,
+    customHeader: '5 spawns - SEM FONTE publica de coordenadas, mantidos do original',
+    customEcho: '[SPAWNS ITALY 1-5 CARREGADOS - COORDENADAS SEM FONTE PUBLICA]',
     spawns: [
       'setpos -128.00 1824.00 160.03; setang 0.00 -90.00 0.00',
       'setpos -224.00 1856.00 160.03; setang 0.00 -80.00 0.00',
@@ -318,15 +339,7 @@ export function buildTreinoCfg(options = {}) {
 
   const mapBlocks = TREINO_MAPS.map((map, mapIdx) => {
     const count = map.spawns.length;
-    const isFullTen = count === 10;
-    const headerSuffix = map.customHeader
-      ? map.customHeader
-      : isFullTen
-      ? '10 Spawns TR no Numpad 1 a 0'
-      : `${count} Spawns TR no Numpad 1 a ${count}`;
-    const rangeTag = isFullTen ? '1-10' : `1-${count}`;
-    const keyRangeTag = isFullTen ? '1-0' : `1-${count}`;
-
+    const headerSuffix = map.customHeader || `${count} spawns TR - Numpad ${map.keyRange}`;
     const spawnAliases = map.spawns
       .map((coords, idx) => `alias "${map.id}_s${idx + 1}" "${coords}"`)
       .join('\n');
@@ -336,10 +349,12 @@ export function buildTreinoCfg(options = {}) {
     const unusedUnbinds = count < SPAWN_NUMPAD_KEYS.length
       ? `; ${SPAWN_NUMPAD_KEYS.slice(count).map((kp) => `unbind ${kp}`).join('; ')}`
       : '';
-    const echoMsg = map.customEcho || `[SPAWNS ${map.name.toUpperCase()} CS2 TR ${rangeTag} CARREGADOS NO NUMPAD ${keyRangeTag}]`;
+    const echoMsg = map.customEcho || `[SPAWNS ${map.name.toUpperCase()} TR REAIS 1-${count} CARREGADOS]`;
+    const extraLine = map.extraComment ? `${map.extraComment}\n` : '';
 
     return (
       `// ${mapIdx + 1}. ${map.name} (${headerSuffix})\n` +
+      extraLine +
       `${spawnAliases}\n` +
       `alias "${map.id}" "${kpBindings}${unusedUnbinds}; echo ${echoMsg}"`
     );
@@ -348,7 +363,12 @@ export function buildTreinoCfg(options = {}) {
   const unbindAllNumpad = SPAWN_NUMPAD_KEYS.map((kp) => `unbind ${kp}`).join('; ');
 
   return [
-    '// ====== TREINO COMPLETO LXN (ARQUIVO UNICO - TODOS OS MAPAS ATUALIZADOS CS2) ======',
+    '// ====== TREINO COMPLETO LXN (ARQUIVO UNICO - SPAWNS TR REAIS CS2) ======',
+    '// Spawns competitivos TR conferidos em 28/12/2026 (NadesDB + guias Steam).',
+    '// Mirage 10 | Cache 5 | Anubis 11 | Inferno 5 | Dust2 15 | Ancient 5',
+    '// Nuke 6 | Overpass 11 | Vertigo 5 | Train 6 | Office 5* | Italy 5*',
+    '// * Office/Italy: sem fonte publica de coordenadas, mantidos os do arquivo original.',
+    '// Angulo de mira aproximado na direcao geral do mapa (nao e o yaw exato de spawn).',
     '',
     '// Ativar cheats',
     'sv_cheats 1',
@@ -402,7 +422,7 @@ export function buildTreinoCfg(options = {}) {
     `bind "${b.restart}" "mp_restartgame 1"`,
     `bind "${b.xray}" "toggle r_drawothermodels 2 1"`,
     '',
-    '// ====== SPAWNS TR POR MAPA (SINTAXE PURA SOURCE 2) ======',
+    '// ====== SPAWNS TR REAIS POR MAPA ======',
     '',
     mapBlocks,
     '',
@@ -415,74 +435,148 @@ export function buildTreinoCfg(options = {}) {
     '',
     '// Mensagem de boas-vindas',
     'echo "========================================================================="',
-    'echo "CS2 MIX HUB • TREINO COMPLETO LXN - BOM TREINO!"',
-    'echo "Mirage (12 spawns TR organizados por fileira): 1-4 Frente | 5-8 Meio | 9, 0, Del, Enter Fundo/A"',
-    'echo "Demais mapas competitivos (Numpad 1-0): cache, anubis, inferno, dust2,"',
-    'echo "ancient, nuke, overpass, vertigo ou train"',
-    'echo "Mapas refens (Numpad 1-5): office ou italy"',
+    'echo "TREINE MUITO BRACO DURO - BOM TREINO!"',
+    'echo "Spawns TR reais conferidos em 28/12/2026:"',
+    'echo "mirage 10 | cache 5 | anubis 11 (1-0 + Del) | inferno 5"',
+    'echo "dust2 15 (1-0 Del Enter + - *) | ancient 5 | nuke 6"',
+    'echo "overpass 11 (1-0 + Del) | vertigo 5 | train 6"',
+    'echo "office e italy 5 (coordenadas sem fonte publica, mantidas)"',
     'echo "Para voltar ao normal depois do treino: digite reset"',
     'echo "========================================================================="',
   ].join('\n');
 }
 
+export function buildTreinoInstallerBat() {
+  return [
+    '@echo off',
+    'chcp 65001 >nul',
+    'title Instalar treino.cfg - CS2',
+    'echo ============================================',
+    'echo  Instalando a cfg de treino do Counter-Strike 2',
+    'echo ============================================',
+    'echo.',
+    '',
+    'set "ORIGEM=%~dp0treino.cfg"',
+    'if not exist "%ORIGEM%" (',
+    '  echo ERRO: nao achei o arquivo treino.cfg na mesma pasta deste instalador.',
+    '  echo Deixe os dois arquivos juntos e tente de novo.',
+    '  pause',
+    '  exit /b 1',
+    ')',
+    '',
+    'set "DESTINO="',
+    'for %%D in (',
+    '  "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "C:\\Program Files\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "D:\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "D:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "E:\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "E:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    '  "F:\\SteamLibrary\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg"',
+    ') do (',
+    '  if not defined DESTINO if exist "%%~D" set "DESTINO=%%~D"',
+    ')',
+    '',
+    'if not defined DESTINO (',
+    '  echo Nao achei a pasta do CS2 nos lugares mais comuns.',
+    '  echo.',
+    '  echo Abra a Steam, clique com o botao direito no Counter-Strike 2,',
+    '  echo va em Gerenciar ^> Explorar arquivos locais, abra a pasta',
+    '  echo game\\csgo\\cfg e copie o treino.cfg para la na mao.',
+    '  pause',
+    '  exit /b 1',
+    ')',
+    '',
+    'echo Pasta do CS2 encontrada:',
+    'echo %DESTINO%',
+    'echo.',
+    '',
+    'if exist "%DESTINO%\\treino.cfg" (',
+    '  copy /y "%DESTINO%\\treino.cfg" "%DESTINO%\\treino-backup.cfg" >nul',
+    '  echo Ja existia um treino.cfg, guardei uma copia como treino-backup.cfg',
+    ')',
+    '',
+    'copy /y "%ORIGEM%" "%DESTINO%\\treino.cfg" >nul',
+    'if errorlevel 1 (',
+    '  echo ERRO ao copiar. Tente clicar com o botao direito neste arquivo',
+    '  echo e escolher "Executar como administrador".',
+    '  pause',
+    '  exit /b 1',
+    ')',
+    '',
+    'echo.',
+    'echo Pronto! treino.cfg instalado com sucesso.',
+    'echo.',
+    'echo Como usar dentro do CS2:',
+    'echo 1. Abra o jogo e entre num mapa de treino com bots ou sozinho.',
+    'echo 2. Abra o console (tecla \' ou ^) e digite: exec treino',
+    'echo 3. Digite o nome do mapa, por exemplo: mirage',
+    'echo 4. Use as teclas do teclado numerico para ir para cada spawn.',
+    'echo 5. Para voltar ao normal depois: digite reset',
+    'echo.',
+    'pause',
+    '',
+  ].join('\r\n');
+}
+
 export function buildTreinoLeiaMeMd(options = {}) {
   const b = resolveTreinoBinds(options);
   const mapRows = TREINO_MAPS.map((m) => {
-    const label = m.spawns.length >= 12
-      ? `**${m.spawns.length} spawns TR** (Numpad \`1\`–\`0\`, \`Del\` e \`Enter\`)`
-      : m.spawns.length >= 10
-      ? '**10 spawns TR** (Numpad `1` a `0`)'
-      : `**${m.spawns.length} spawns TR** (Numpad \`1\` a \`${m.spawns.length}\`)`;
-    return `| **${m.name}** | \`${m.id}\` | ${label} |`;
+    const suffix = m.unverifiedCoords ? ' *(mantidas do original)*' : '';
+    return `| **${m.name}** | \`${m.id}\` | **${m.spawns.length} spawns TR** (Numpad \`${m.keyRange}\`)${suffix} |`;
   }).join('\n');
 
-  return `# Guia de Uso — Configuração de Treino CS2 Completa (LXN • CS2 Mix Hub)
+  return `# Guia de Uso — Configuração de Treino CS2 Fácil (CS2 Mix Hub)
 
-Este pacote contém o arquivo **\`treino.cfg\`** unificado e atualizado com as **coordenadas oficiais extraídas dos mapas do CS2** — incluindo **todos os 12 spawns da base TR da Mirage organizados por fileira** (inclusive os spawns do extremo lado do **Bomb A / Rampa / Palácio**) e os **10 spawns competitivos** nos demais mapas (incluindo os remakes de **Cache** e **Train**).
+Este pacote traz o instalador automático **\`instalar-treino.bat\`** e o arquivo **\`treino.cfg\`** atualizado com **spawns competitivos TR reais conferidos em 28/12/2026** (NadesDB + guias Steam) para **12 mapas do CS2**.
 
----
-
-## 1. Instalação
-
-1. Baixe ou salve o arquivo **\`treino.cfg\`** dentro da pasta \`cfg\` do Counter-Strike 2:
-   \`\`\`text
-   C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive\\game\\csgo\\cfg\\
-   \`\`\`
-   *(Caso sua Steam esteja em outro disco, abra a Steam > clique com o botão direito no CS2 > **Gerenciar > Explorar arquivos locais** e navegue até \`game\\csgo\\cfg\` — ou use o instalador 1-clique no site).*
+> *Nota: Office e Italy não possuem fonte pública de coordenadas e mantêm os 5 spawns do arquivo original. O ângulo de mira é aproximado na direção geral do mapa (não é o yaw exato de spawn).*
 
 ---
 
-## 2. Como Ativar no Jogo
+## 1. Instalação Fácil (Recomendado — 2 Cliques)
 
-1. Entre em uma partida local no modo **Treino**.
-2. Abra o console (\`'\`) e digite:
+1. Baixe o arquivo **\`treino-cs2-para-amigos.zip\`** pelo site.
+2. **Extraia os dois arquivos** (\`treino.cfg\` e \`instalar-treino.bat\`) para a mesma pasta (ex.: Área de Trabalho ou Downloads).
+3. Dê **2 cliques em \`instalar-treino.bat\`**.
+   - Ele encontra automaticamente a pasta do CS2 nos caminhos mais comuns (\`C:\`, \`D:\`, \`E:\`, \`F:\`).
+   - Se já existir um \`treino.cfg\`, cria backup automático como **\`treino-backup.cfg\`**.
+   - Se der erro de permissão, clique com o botão direito no \`.bat\` e escolha **"Executar como administrador"**.
+
+### Instalação manual (se o CS2 estiver em outro disco/pasta)
+1. Abra a **Steam**, clique com o botão direito no **Counter-Strike 2** → **Gerenciar → Explorar arquivos locais**.
+2. Abra a pasta \`game\\csgo\\cfg\\\`.
+3. Copie o arquivo **\`treino.cfg\`** para lá.
+
+---
+
+## 2. Passo a Passo de Como Usar no Jogo
+
+1. Abra o **Counter-Strike 2** e entre em uma partida local no modo **Treino** (sozinho ou com bots).
+2. Abra o **console** (tecla \`'\` ou \`~\`). *(Ative em Configurações → Jogo → Ativar Console de Desenvolvedor → Sim.)*
+3. Digite:
    \`\`\`text
    exec treino
    \`\`\`
-3. Em seguida, digite o comando correspondente ao mapa em que você está:
+4. Digite o **nome do mapa** em que você está (ex.: \`mirage\`, \`dust2\`, \`anubis\`, \`inferno\`...).
+   - **Dica rápida:** você pode ativar tudo em uma linha só com ponto e vírgula (\`;\`):
+     \`\`\`text
+     exec treino; mirage
+     \`\`\`
+5. Use o **teclado numérico (Numpad)** para teleportar para cada spawn TR real.
+6. Quando terminar o treino, digite **\`reset\`** no console para limpar todas as teclas do Numpad e recarregar sua \`${b.autoexecName}.cfg\`.
+
+---
+
+## 3. Mapas e Spawns TR Disponíveis
 
 | Mapa | Comando no Console | Spawns Disponíveis |
 | :--- | :--- | :--- |
 ${mapRows}
 
-> **Dica rápida:** Você pode ativar o treino e o mapa na mesma linha usando ponto e vírgula (\`;\`), por exemplo:
-> \`exec treino; mirage\`
-
 ---
 
-## 3. Organização dos Spawns na Mirage (Do Lado B para o Lado A)
-
-Na **Mirage**, as teclas do Numpad seguem agora a ordem exata das fileiras da direita (lado B) para a esquerda (lado do **Bomb A / Rampa / Palácio**):
-
-| Fileira | Tecla Numpad | Código | Posição |
-| :--- | :--- | :--- | :--- |
-| **Frente** (colada na parede) | **1, 2, 3, 4** | \`KP_1\` a \`KP_4\` | Do canto direito (B) até a porta de madeira (A) |
-| **Meio** | **5, 6, 7, 8** | \`KP_5\` a \`KP_8\` | Do lado B até o spawn **8** alinhado com a saída do Bomb A |
-| **Fundo** | **9, 0, Del, Enter** | \`KP_9\`, \`KP_0\`, \`KP_DEL\`, \`KP_ENTER\` | Do fundo B até o **Enter** (spawn mais próximo da entrada do Bomb A) |
-
----
-
-## 4. Utilitários e Treino de Granadas
+## 4. Atalhos de Treino e Granadas
 
 | Tecla | Comando | Função |
 | :--- | :--- | :--- |
@@ -498,12 +592,12 @@ Na **Mirage**, as teclas do Numpad seguem agora a ordem exata das fileiras da di
 
 ## 5. Como Voltar ao Normal Após o Treino
 
-- **Se fechar o CS2:** As configurações de treino ficam apenas na sessão atual; ao abrir o jogo novamente, sua \`${b.autoexecName}.cfg\` será carregada normalmente.
-- **Se for jogar Competitivo, Premier ou Mix sem fechar o jogo:** Abra o console (\`'\`) e digite:
+- **Se fechar o CS2:** as configurações ficam só na sessão atual; ao abrir novamente, sua \`${b.autoexecName}.cfg\` volta normal.
+- **Se for jogar Competitivo, Premier ou Mix sem fechar o jogo:** abra o console (\`'\`) e digite:
   \`\`\`text
   reset
   \`\`\`
-  Esse comando limpa automaticamente todas as teclas do Numpad (\`KP_1\` a \`KP_0\`, \`KP_DEL\`, \`KP_ENTER\`) e recarrega sua \`${b.autoexecName}.cfg\`.
+  Esse comando limpa todas as teclas do Numpad (\`KP_1\`–\`KP_0\`, \`KP_DEL\`, \`KP_ENTER\`, \`KP_PLUS\`, \`KP_MINUS\`, \`KP_MULTIPLY\`) e recarrega sua \`${b.autoexecName}.cfg\`.
 `;
 }
 
@@ -529,6 +623,6 @@ export function buildTreinoRconCommands() {
     'mp_respawn_on_death_t 1',
     'sv_noclipspeed 1000',
     'mp_restartgame 1',
-    'say ">>> [CS2 MIX HUB] Modo Treino LXN ativado via RCON!"',
+    'say ">>> [CS2 MIX HUB] Modo Treino ativado via RCON!"',
   ].join('; ');
 }
