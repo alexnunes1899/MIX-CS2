@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /connect
+
+Sitemap: https://mix-cs2.onrender.com/sitemap.xml

@@ -225,14 +225,28 @@ export function createMixServer({ startBackgroundTasks = true, buildVersion = Da
     try {
       let html = fs.readFileSync(indexPath, 'utf8');
       const originBase = resolveSafeBaseUrl(req, CLOUD_BASE_URL);
-      const absoluteOgImage = escapeHtmlAttr(`${originBase}/favicon-512x512.png?v=3`);
+      const absoluteOgImage = escapeHtmlAttr(`${originBase}/og-banner.png?v=1`);
       const absolutePageUrl = escapeHtmlAttr(`${originBase}${req.originalUrl || '/'}`);
 
       html = html
-        .replace(/<meta\s+property="og:image"\s+content=".*?"\s*\/?>/i, `<meta property="og:image" content="${absoluteOgImage}" />\n    <meta property="og:url" content="${absolutePageUrl}" />`)
+        .replace(/<meta\s+property="og:image"\s+content=".*?"\s*\/?>/i, `<meta property="og:image" content="${absoluteOgImage}" />`)
+        .replace(/<meta\s+property="og:url"\s+content=".*?"\s*\/?>/i, `<meta property="og:url" content="${absolutePageUrl}" />`)
         .replace(/<meta\s+name="twitter:image"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:image" content="${absoluteOgImage}" />`);
 
+      const applyPageMeta = (pageTitle, pageDesc) => {
+        const safeTitle = escapeHtmlAttr(pageTitle);
+        const safeDesc = escapeHtmlAttr(pageDesc);
+        html = html
+          .replace(/<title>.*?<\/title>/i, `<title>${safeTitle}</title>`)
+          .replace(/<meta\s+name="description"\s+content=".*?"\s*\/?>/i, `<meta name="description" content="${safeDesc}" />`)
+          .replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, `<meta property="og:title" content="${safeTitle}" />`)
+          .replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, `<meta property="og:description" content="${safeDesc}" />`)
+          .replace(/<meta\s+name="twitter:title"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
+          .replace(/<meta\s+name="twitter:description"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:description" content="${safeDesc}" />`);
+      };
+
       const rawRoom = sanitizeInput(req.query.room || '', 24).toUpperCase();
+      const rawView = sanitizeInput(req.query.view || '', 24).toLowerCase();
       if (rawRoom) {
         const activeRoom = rooms.get(rawRoom);
         const queryName = sanitizeInput(req.query.name || '', 50);
@@ -249,15 +263,32 @@ export function createMixServer({ startBackgroundTasks = true, buildVersion = Da
           ? `Você foi chamado para a sala "${roomTitle}" (#${rawRoom} • ${rankLabel})! Faltam ${remaining} vagas para fechar o Mix 5v5. Clique para entrar direto na sala!`
           : `Você foi chamado para a sala "${roomTitle}" (#${rawRoom} • ${rankLabel})! Clique para entrar direto no lobby em tempo real, sortear os times e fazer o Pick & Ban de mapas!`;
 
-        const safeTitle = escapeHtmlAttr(ogTitle);
-        const safeDesc = escapeHtmlAttr(ogDesc);
-
-        html = html
-          .replace(/<title>.*?<\/title>/i, `<title>${safeTitle}</title>`)
-          .replace(/<meta\s+property="og:title"\s+content=".*?"\s*\/?>/i, `<meta property="og:title" content="${safeTitle}" />`)
-          .replace(/<meta\s+property="og:description"\s+content=".*?"\s*\/?>/i, `<meta property="og:description" content="${safeDesc}" />`)
-          .replace(/<meta\s+name="twitter:title"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
-          .replace(/<meta\s+name="twitter:description"\s+content=".*?"\s*\/?>/i, `<meta name="twitter:description" content="${safeDesc}" />`);
+        applyPageMeta(ogTitle, ogDesc);
+      } else if (req.query.treino === '1' || (rawView === 'grenades' && req.query.tab === 'cfg')) {
+        applyPageMeta(
+          'Treino Fácil CS2 (.zip + instalar-treino.bat) | CS2 Mix Hub',
+          'Baixe o pacote de treino CS2 com instalador em 2 cliques, 89 spawns TR reais (Dust2 15, Anubis/Overpass 11, Mirage 10) e passo a passo completo!'
+        );
+      } else if (rawView === 'updates') {
+        applyPageMeta(
+          'Atualizações Oficiais do CS2 em Português (PT-BR) | CS2 Mix Hub',
+          'Acompanhe as notas de atualização (patch notes) e novidades oficiais da Valve para o Counter-Strike 2 em português, atualizadas automaticamente!'
+        );
+      } else if (rawView === 'grenades') {
+        applyPageMeta(
+          'Playbook de Granadas, Oficina Steam & Treino Fácil | CS2 Mix Hub',
+          'Aprenda smokes, flashes e molotovs em vídeos PT-BR, explore mapas de treino da Oficina Steam e baixe a cfg de treino fácil em 2 cliques!'
+        );
+      } else if (rawView === 'ranking') {
+        applyPageMeta(
+          'Ranking & Estatísticas do Mix | CS2 Mix Hub',
+          'Confira o leaderboard da galera, vitórias, MVPs, taxa de vitória e histórico de partidas de Mix 5v5 no CS2.'
+        );
+      } else if (rawView === 'servers') {
+        applyPageMeta(
+          'Servidores Privados & Integração GSI/RCON | CS2 Mix Hub',
+          'Configure seu servidor dedicado de CS2 com automação MatchZy/PugSharp, radar ao vivo Valve GSI e treino fácil!'
+        );
       }
 
       return res.status(200).type('html').send(html);
